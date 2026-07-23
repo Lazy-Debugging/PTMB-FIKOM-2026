@@ -207,7 +207,7 @@ const sessionChipClass = (s) =>
     <!-- Write Overlay (normal mode) -->
     <div
       v-if="showWriteOverlay && mode === 'open' && canPostWall"
-      class="fixed inset-0 z-30 flex flex-col justify-end bg-base-dark/80 backdrop-blur-md"
+      class="fixed inset-0 z-[60] flex flex-col justify-end bg-base-dark/80 backdrop-blur-md"
       @click.self="showWriteOverlay = false"
     >
       <GlassSurface level="3" class="rounded-t-[28px] p-6 pb-10">
@@ -349,7 +349,7 @@ const sessionChipClass = (s) =>
       <!-- Write Overlay (immersive mode) -->
       <div
         v-if="showWriteOverlay && mode === 'open' && canPostWall"
-        class="fixed inset-0 z-30 flex flex-col justify-end bg-base-dark/80 backdrop-blur-md"
+        class="fixed inset-0 z-[60] flex flex-col justify-end bg-base-dark/80 backdrop-blur-md"
         @click.self="showWriteOverlay = false"
       >
         <GlassSurface level="3" class="rounded-t-[28px] p-6 pb-10 max-w-md mx-auto w-full">
