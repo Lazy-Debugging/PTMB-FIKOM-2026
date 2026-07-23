@@ -4,6 +4,7 @@ import { Share, PlusSquare, X } from 'lucide-vue-next'
 import GlassSurface from './GlassSurface.vue'
 
 const showPrompt = ref(false)
+const debugInfo = ref('')
 
 onMounted(() => {
   // Check if it's iOS
@@ -16,7 +17,12 @@ onMounted(() => {
   // Check if they previously dismissed the prompt
   const hasDismissed = localStorage.getItem('ptmb_dismissed_ios_prompt')
 
-  if (isIos && !isStandalone && !hasDismissed) {
+  const urlParams = new URLSearchParams(window.location.search)
+  const forceShow = urlParams.get('debug') === 'pwa'
+
+  debugInfo.value = `iOS:${isIos} Std:${isStandalone} Dis:${hasDismissed}`
+
+  if (forceShow || (isIos && !isStandalone && !hasDismissed)) {
     // Adding a slight delay so it doesn't pop up instantly
     setTimeout(() => {
       showPrompt.value = true
@@ -70,6 +76,8 @@ const dismiss = () => {
                 <span>Pilih <span class="text-text-primary font-medium bg-white/5 px-1.5 py-0.5 rounded ml-0.5 border border-white/10"><PlusSquare class="w-3 h-3 inline mr-1 mb-0.5 text-text-muted"/>Add to Home Screen</span>.</span>
               </div>
             </div>
+            
+            <p v-if="debugInfo" class="text-[8px] text-white/30 mt-1">{{ debugInfo }}</p>
           </div>
         </div>
       </GlassSurface>
