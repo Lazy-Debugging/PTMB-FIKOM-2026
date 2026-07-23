@@ -152,12 +152,12 @@ function parseCSV() {
   }
   const header = lines[0].toLowerCase().trim()
   if (!header.includes('nim') || !header.includes('nama')) {
-    toast.error('Header harus berisi: nim,nama,kelompok')
+    toast.error('Header minimal berisi: nim,nama')
     return
   }
   const rows = lines.slice(1).map(line => {
     const parts = line.split(',').map(s => s.trim())
-    return { nim: parts[0], name: parts[1], groupName: parts[2] || '' }
+    return { nim: parts[0], name: parts[1], groupName: parts[2] || '', accessCode: parts[3] || '' }
   }).filter(r => r.nim && r.name)
 
   csvPreview.value = rows.map(r => {
@@ -174,6 +174,7 @@ async function doImport() {
       name: r.name,
       groupId: r.groupId || null,
       groupName: r.groupName || null,
+      accessCode: r.accessCode || null,
     }))
     const result = await userService.import(rows)
     toast.success(`${result.imported} peserta diimpor`)
@@ -573,7 +574,7 @@ const logout = () => {
             </select>
             <p v-if="!panitiaAccounts.length" class="text-[10px] text-warning mt-1">Buat akun panitia terlebih dahulu agar challenge dapat ditugaskan.</p>
           </div>
-          <div class="flex gap-3">
+          <div class="flex flex-wrap gap-3">
             <input
               v-model.number="newPanitia.points"
               type="number"
@@ -581,12 +582,12 @@ const logout = () => {
               min="5"
               max="500"
               placeholder="Poin"
-              class="w-20 h-10 px-3 rounded-input bg-base-dark border border-white/15 text-sm text-text-primary placeholder-text-muted focus:border-brand focus:outline-none transition-all"
+              class="w-20 h-10 px-3 rounded-input bg-base-dark border border-white/15 text-sm text-text-primary placeholder-text-muted focus:border-brand focus:outline-none transition-all shrink-0"
             />
             <input
               v-model="newPanitia.sessionDate"
               type="date"
-              class="w-32 h-10 px-3 rounded-input bg-base-dark border border-white/15 text-sm text-text-primary focus:border-brand focus:outline-none transition-all"
+              class="min-w-[130px] flex-1 h-10 px-3 rounded-input bg-base-dark border border-white/15 text-sm text-text-primary focus:border-brand focus:outline-none transition-all"
               title="Tanggal Terbuka"
             />
             <div class="flex gap-2 flex-1">
@@ -909,11 +910,11 @@ const logout = () => {
             <Upload class="w-4 h-4 text-royal" />
             <h3 class="text-sm font-semibold text-text-primary">Import CSV</h3>
           </div>
-          <p class="text-xs text-text-muted">Format: <code class="text-brand">nim,nama,kelompok</code> (header wajib)</p>
+          <p class="text-xs text-text-muted">Format: <code class="text-brand">nim,nama,kelompok,password</code> (password & kelompok opsional)</p>
           <textarea
             v-model="csvText"
             rows="5"
-            placeholder="nim,nama,kelompok&#10;L20012345,Andi Saputra,Kelompok 1&#10;L20012346,Budi Hartono,Kelompok 1"
+            placeholder="nim,nama,kelompok,password&#10;L20012345,Andi Saputra,Kelompok 1,rahasia123&#10;L20012346,Budi Hartono,Kelompok 1,"
             class="w-full p-3 rounded-input bg-base-dark border border-white/15 text-xs text-text-primary placeholder-text-muted focus:border-brand focus:outline-none transition-all font-mono"
           ></textarea>
           <div class="flex gap-2">
