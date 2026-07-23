@@ -10,6 +10,7 @@ import BaseButton from '@/components/ui/BaseButton.vue'
 import { useAuthStore } from '@/stores/authStore.js'
 import { panitiaService } from '@/services/panitiaService.js'
 import { panitiaAccountService } from '@/services/panitiaAccountService.js'
+import { groupService } from '@/services/groupService.js'
 import { useToast } from '@/composables/useToast.js'
 
 const route = useRoute()
@@ -18,6 +19,7 @@ const authStore = useAuthStore()
 const toast = useToast()
 
 const games = ref([])
+const myGroups = ref([])
 const selectedId = ref('')
 const qrPayload = ref('')
 const qrExpiresAt = ref(0)
@@ -42,7 +44,12 @@ async function loadGames() {
   isLoading.value = true
   error.value = ''
   try {
-    games.value = await panitiaService.getAll()
+    const [gamesRes, groupsRes] = await Promise.all([
+      panitiaService.getAll(),
+      !isAdmin.value ? groupService.getPanitiaGroups() : Promise.resolve([])
+    ])
+    games.value = gamesRes
+    myGroups.value = groupsRes
     const requestedId = String(route.query.challengeId || '')
     const requestedGame = games.value.find((game) => String(game.id) === requestedId)
     const firstOpen = games.value.find((game) => game.status === 'open')
@@ -113,8 +120,10 @@ onBeforeUnmount(() => {
           <ShieldCheck class="w-5 h-5 text-brand" />
         </div>
         <div>
-          <p class="text-[10px] uppercase tracking-widest text-brand font-semibold">{{ isAdmin ? 'Backup Admin' : 'Akun Panitia' }}</p>
-          <h1 class="text-lg font-semibold text-text-primary">Game Tugas</h1>
+          <p class="text-[10px] uppercase tracking-widest text-brand font-semibold">
+            {{ isAdmin ? 'Backup Admin' : (authStore.user?.divisi ? `Panitia • ${authStore.user.divisi}` : 'Akun Panitia') }}
+          </p>
+          <h1 class="text-lg font-semibold text-text-primary">Dasbor Tugas</h1>
         </div>
       </div>
       <button
@@ -162,7 +171,7 @@ onBeforeUnmount(() => {
       <GlassSurface level="1" class="p-4 mb-5">
       <div class="flex items-center gap-2 mb-1">
         <QrCode class="w-4 h-4 text-brand" />
-        <h2 class="text-sm font-semibold text-text-primary">Pilih game untuk menampilkan QR</h2>
+        <h2 class="text-sm font-semibold text-text-primary">QR Game</h2>
       </div>
       <p class="text-xs text-text-muted">Kamu bisa menampilkan QR untuk peserta scan. Buka/tutup game diatur oleh Admin.</p>
     </GlassSurface>
@@ -180,7 +189,7 @@ onBeforeUnmount(() => {
 
     <template v-else>
       <!-- Empty state -->
-      <div v-if="!games.length" class="text-center py-10">
+      <div v-if="!games.length" class="text-center py-6">
         <QrCode class="w-10 h-10 text-text-muted mx-auto mb-3" />
         <p class="text-sm text-text-secondary">Belum ada game yang ditugaskan.</p>
       </div>
@@ -224,6 +233,21 @@ onBeforeUnmount(() => {
             </div>
           </div>
         </GlassSurface>
+      </div>
+
+      <div v-if="myGroups.length" class="mb-5">
+        <h3 class="text-sm font-semibold text-text-primary mb-3 px-1">Kelompok Bimbingan Saya</h3>
+        <div class="space-y-2.5">
+          <GlassSurface v-for="group in myGroups" :key="group.id" level="1" class="p-3.5 flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-pink/10 flex items-center justify-center shrink-0">
+              <Users class="w-4 h-4 text-pink" />
+            </div>
+            <div>
+              <h4 class="text-sm font-semibold text-text-primary">{{ group.name }}</h4>
+              <p class="text-[11px] text-text-muted">{{ group.memberCount }} Anggota</p>
+            </div>
+          </GlassSurface>
+        </div>
       </div>
 
       <!-- QR display for selected game -->

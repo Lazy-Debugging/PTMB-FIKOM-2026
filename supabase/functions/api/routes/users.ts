@@ -180,7 +180,7 @@ userRoutes.post('/import', requireAdmin, async (c) => {
       continue
     }
 
-    const accessCode = generateAccessCode(6)
+    const accessCode = row.accessCode?.trim() || generateAccessCode(6)
     const { data: hashData } = await supabase.rpc('hash_access_code', { p_code: accessCode })
 
     if (!hashData) {

@@ -8,9 +8,11 @@ export const panitiaAccountRoutes = new Hono()
 type PanitiaImportRow = {
   nim?: string
   name?: string
+  divisi?: string
   challenge?: string
   challengeName?: string
   challengeIds?: string[]
+  accessCode?: string
 }
 
 function splitChallenges(value: string | undefined) {
@@ -67,7 +69,7 @@ async function createPanitiaAccount(row: PanitiaImportRow, challenges: { id: str
   // Challenge opsional
   if (missing.length > 0) return { error: `Challenge tidak ditemukan: ${missing.join(', ')}` }
 
-  const accessCode = generateAccessCode(6)
+  const accessCode = row.accessCode?.trim() || generateAccessCode(6)
   const accessCodeHash = await hashCode(accessCode)
   if (!accessCodeHash) return { error: 'Gagal generate kode akses' }
 
@@ -76,10 +78,11 @@ async function createPanitiaAccount(row: PanitiaImportRow, challenges: { id: str
     .insert({
       nim,
       name: sanitize(name, 100),
+      divisi: row.divisi ? sanitize(row.divisi, 50) : null,
       access_code_hash: accessCodeHash,
       role: 'panitia',
     })
-    .select('id, nim, name, role, created_at')
+    .select('id, nim, name, role, divisi, created_at')
     .single()
 
   if (userError || !user) return { error: 'Gagal membuat akun panitia' }
@@ -99,6 +102,7 @@ async function createPanitiaAccount(row: PanitiaImportRow, challenges: { id: str
       nim: user.nim,
       name: user.name,
       role: user.role,
+      divisi: user.divisi,
       challengeIds: resolved.map((challenge) => challenge.id),
       challengeNames: resolved.map((challenge) => challenge.name),
       createdAt: user.created_at,
@@ -110,7 +114,7 @@ async function createPanitiaAccount(row: PanitiaImportRow, challenges: { id: str
 async function listAccounts() {
   const { data: users, error: usersError } = await supabase
     .from('users')
-    .select('id, nim, name, role, created_at')
+    .select('id, nim, name, role, divisi, created_at')
     .eq('role', 'panitia')
     .order('created_at', { ascending: false })
 
@@ -138,6 +142,7 @@ async function listAccounts() {
       nim: user.nim,
       name: user.name,
       role: user.role,
+      divisi: user.divisi,
       challengeIds: (assignmentMap[user.id] || []).map((challenge) => challenge.id),
       challenges: assignmentMap[user.id] || [],
       createdAt: user.created_at,

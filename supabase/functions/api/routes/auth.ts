@@ -42,6 +42,7 @@ authRoutes.post('/login', async (c) => {
       name: user.name,
       nim: user.nim,
       role: user.role,
+      divisi: user.divisi,
       totalPoints: Number(user.total_points),
     },
   })
@@ -100,6 +101,7 @@ authRoutes.get('/me', requireAuth, async (c) => {
       name: user.name,
       nim: user.nim,
       role: user.role,
+      divisi: user.divisi,
       totalPoints: Number(user.total_points),
     },
   })

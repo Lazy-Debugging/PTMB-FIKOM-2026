@@ -1,4 +1,4 @@
-﻿﻿<script setup>
+﻿<script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { Trophy, Lock, Unlock, CheckCircle2, MapPin, Users, Zap, Search, MessageCircle, Target } from 'lucide-vue-next'
@@ -154,6 +154,9 @@ onMounted(() => {
                 {{ getStatus(p).statusLabel }}
               </span>
             </div>
+            <p v-if="p.panitia?.length" class="text-[10px] text-text-muted mt-0.5 mb-1.5 leading-tight">
+              Penjaga: {{ p.panitia.map(a => a.name + (a.divisi ? ` (${a.divisi})` : '')).join(', ') }}
+            </p>
 
             <div class="flex items-center gap-3">
               <span v-if="p.location" class="text-[10px] text-text-muted flex items-center gap-1">

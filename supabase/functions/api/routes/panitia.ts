@@ -17,22 +17,29 @@ async function isChallengeAssigned(userId: string, challengeId: string) {
 }
 
 async function getPanitiaByChallengeIds(challengeIds: string[]) {
-  const map: Record<string, { id: string; name: string; nim: string }[]> = {}
+  const map: Record<string, { id: string; name: string; nim: string; divisi: string }[]> = {}
   if (!challengeIds.length) return map
 
   const { data, error } = await supabase
     .from('panitia_challenge_assignments')
-    .select('challenge_id, user_id, users(id, name, nim)')
+    .select('challenge_id, user_id, users(id, name, nim, divisi)')
     .in('challenge_id', challengeIds)
 
   if (error) return null
 
   for (const assignment of data || []) {
-    const account = Array.isArray(assignment.users) ? assignment.users[0] : assignment.users
-    if (!account) continue
-    if (!map[assignment.challenge_id]) map[assignment.challenge_id] = []
-    map[assignment.challenge_id].push({ id: account.id, name: account.name, nim: account.nim })
+    const user = Array.isArray(assignment.users) ? assignment.users[0] : assignment.users
+    if (user) {
+      if (!map[assignment.challenge_id]) map[assignment.challenge_id] = []
+      map[assignment.challenge_id].push({
+        id: user.id,
+        name: user.name,
+        nim: user.nim,
+        divisi: user.divisi,
+      })
+    }
   }
+
   return map
 }
 
@@ -67,11 +74,11 @@ panitiaRoutes.get('/', requireAuth, async (c) => {
     .eq('user_id', user.sub)
 
   const scannedIds = new Set((unlocks || []).map(u => u.challenge_id))
-  const panitiaMap = user.role === 'admin'
+  const panitiaMap = user.role === 'admin' || user.role === 'participant'
     ? await getPanitiaByChallengeIds((challenges || []).map((challenge) => challenge.id))
     : null
 
-  if (user.role === 'admin' && panitiaMap === null) {
+  if ((user.role === 'admin' || user.role === 'participant') && panitiaMap === null) {
     return c.json({ message: 'Gagal memuat assignment panitia' }, 500)
   }
 
@@ -79,12 +86,13 @@ panitiaRoutes.get('/', requireAuth, async (c) => {
     id: ch.id,
     name: ch.name,
     location: ch.location,
-    status: ch.status,
     points: ch.points,
+    sessionDay: ch.session_day,
+    status: ch.status,
     icon: ch.icon,
     color: ch.color,
-    scanned: scannedIds.has(ch.id),
-    panitia: user.role === 'admin' ? panitiaMap?.[ch.id] || [] : [],
+    panitia: panitiaMap ? (panitiaMap[ch.id] || []) : [],
+    isUnlocked: scannedIds.has(ch.id),
   })))
 })
 

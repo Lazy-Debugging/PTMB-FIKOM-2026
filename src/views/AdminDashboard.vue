@@ -33,10 +33,12 @@ const activeTab = ref('overview')
 
 // === Groups ===
 const groups = ref([])
-const showAddGroup = ref(false)
 const newGroupName = ref('')
+const newGroupPanitiaId = ref('')
+const showAddGroup = ref(false)
 const editingGroup = ref(null)
 const editGroupName = ref('')
+const editGroupPanitiaId = ref('')
 
 async function loadGroups() {
   try {
@@ -49,9 +51,14 @@ async function loadGroups() {
 async function addGroup() {
   if (!newGroupName.value.trim()) return
   try {
-    const created = await groupService.create(newGroupName.value.trim())
+    const created = await groupService.create(newGroupName.value.trim(), newGroupPanitiaId.value || null)
+    // append dengan panitia detail
+    if (created.panitiaId) {
+      created.panitia = panitiaAccounts.value.find(p => p.id === created.panitiaId) || null
+    }
     groups.value.push(created)
     newGroupName.value = ''
+    newGroupPanitiaId.value = ''
     showAddGroup.value = false
     toast.success('Kelompok ditambahkan')
   } catch (e) {
@@ -60,13 +67,21 @@ async function addGroup() {
 }
 
 async function renameGroup(g) {
-  if (!editGroupName.value.trim()) return
-  try {
-    const updated = await groupService.rename(g.id, editGroupName.value.trim())
-    const idx = groups.value.findIndex(x => x.id === g.id)
-    if (idx >= 0) groups.value[idx] = { ...groups.value[idx], name: updated.name }
+  if (!editGroupName.value.trim() || (editGroupName.value === g.name && editGroupPanitiaId.value === (g.panitiaId || ''))) {
     editingGroup.value = null
-    toast.success('Kelompok diubah')
+    return
+  }
+  try {
+    const panitiaId = editGroupPanitiaId.value || null
+    const updated = await groupService.update(g.id, { name: editGroupName.value.trim(), panitiaId })
+    const idx = groups.value.findIndex(x => x.id === g.id)
+    if (idx >= 0) { 
+      groups.value[idx].name = updated.name; 
+      groups.value[idx].panitiaId = updated.panitiaId; 
+      groups.value[idx].panitia = updated.panitiaId ? (panitiaAccounts.value.find(p => p.id === updated.panitiaId) || null) : null; 
+    }
+    editingGroup.value = null
+    toast.success('Kelompok diperbarui')
   } catch (e) {
     toast.error(e.message || 'Gagal mengubah kelompok')
   }
@@ -86,6 +101,7 @@ async function deleteGroup(g) {
 function startEditGroup(g) {
   editingGroup.value = g.id
   editGroupName.value = g.name
+  editGroupPanitiaId.value = g.panitiaId || ''
 }
 
 // === Participants ===
@@ -192,9 +208,11 @@ async function doImport() {
 }
 
 // === Panitia ===
+const DIVISI_OPTIONS = ['SC', 'Ketua Proker', 'Acara', 'Pemateri Kreatif', 'LO-Keamanan', 'Perkap', 'PDD', 'Co-Trainer', 'Sekretaris', 'Bendahara', 'Konsumsi dan Kesehatan'];
+
 const newPanitia = ref({ name: '', points: 50, sessionDate: '', panitiaIds: [] })
 const showAddPanitia = ref(false)
-const newPanitiaAccount = ref({ nim: '', name: '', challengeIds: [], accessCode: '' })
+const newPanitiaAccount = ref({ nim: '', name: '', divisi: '', challengeIds: [], accessCode: '' })
 const showAddPanitiaAccount = ref(false)
 const panitiaAccounts = ref([])
 const showPanitiaImport = ref(false)
@@ -262,11 +280,12 @@ async function addPanitiaAccount() {
     const result = await panitiaAccountService.create({
       nim: newPanitiaAccount.value.nim.trim(),
       name: newPanitiaAccount.value.name.trim(),
+      divisi: newPanitiaAccount.value.divisi || undefined,
       challengeIds: newPanitiaAccount.value.challengeIds,
       accessCode: newPanitiaAccount.value.accessCode?.trim() || undefined,
     })
     panitiaCredentials.value = [result]
-    newPanitiaAccount.value = { nim: '', name: '', challengeIds: [], accessCode: '' }
+    newPanitiaAccount.value = { nim: '', name: '', divisi: '', challengeIds: [], accessCode: '' }
     showAddPanitiaAccount.value = false
     await loadPanitiaAccounts()
     toast.success(`Akun panitia dibuat. Kode: ${result.accessCode}`)
@@ -306,6 +325,7 @@ function parsePanitiaCSV() {
   const header = parsePanitiaCsvLine(lines[0]).map((value) => value.toLowerCase())
   const nimIndex = header.indexOf('nim')
   const nameIndex = header.indexOf('nama') >= 0 ? header.indexOf('nama') : header.indexOf('name')
+  const divisiIndex = header.indexOf('divisi')
   const challengeIndex = header.indexOf('challenge') >= 0 ? header.indexOf('challenge') : header.indexOf('game')
   const passwordIndex = header.indexOf('password') >= 0 ? header.indexOf('password') : header.indexOf('kode')
   if (nimIndex < 0 || nameIndex < 0 || challengeIndex < 0) {
@@ -323,6 +343,7 @@ function parsePanitiaCSV() {
     return {
       nim: parts[nimIndex] || '',
       name: parts[nameIndex] || '',
+      divisi: divisiIndex >= 0 ? parts[divisiIndex] : '',
       challengeNames,
       challengeIds,
       accessCode: passwordIndex >= 0 ? parts[passwordIndex] : '',
@@ -359,6 +380,11 @@ async function importPanitiaAccounts() {
 }
 
 function getAccountChallengeNames(account) {
+  if (account.divisi) {
+    if (!account.challenges?.length) return `Divisi: ${account.divisi} · Tidak ada challenge`
+    const names = account.challenges.map(c => c.name).join(' · ')
+    return `Divisi: ${account.divisi} · ${names}`
+  }
   return (account.challenges || []).map((challenge) => challenge.name).join(' · ') || 'Tanpa challenge'
 }
 
@@ -831,6 +857,13 @@ const logout = () => {
             placeholder="Nama panitia"
             class="w-full h-10 px-4 rounded-input bg-base-dark border border-white/15 text-sm text-text-primary placeholder-text-muted focus:border-brand focus:outline-none transition-all"
           />
+          <select
+            v-model="newPanitiaAccount.divisi"
+            class="w-full h-10 px-4 rounded-input bg-base-dark border border-white/15 text-sm text-text-primary focus:border-brand focus:outline-none transition-all"
+          >
+            <option value="">(Opsional) Pilih Divisi</option>
+            <option v-for="div in DIVISI_OPTIONS" :key="div" :value="div">{{ div }}</option>
+          </select>
           <input
             v-model="newPanitiaAccount.accessCode"
             placeholder="Kode Akses / Password (Opsional)"
@@ -863,7 +896,7 @@ const logout = () => {
             <Upload class="w-4 h-4 text-royal" />
             <h3 class="text-sm font-semibold text-text-primary">Import CSV Akun Panitia</h3>
           </div>
-          <p class="text-xs text-text-muted">Format: <code class="text-brand">nim,nama,challenge,password</code> (password opsional). Pisahkan beberapa challenge dengan <code class="text-brand">;</code>.</p>
+          <p class="text-xs text-text-muted">Format: <code class="text-brand">nim,nama,divisi,challenge,password</code> (divisi, challenge, & password opsional). Pisahkan beberapa challenge dengan <code class="text-brand">;</code>.</p>
           <input
             type="file"
             accept=".csv,text/csv"
@@ -942,6 +975,15 @@ const logout = () => {
             class="w-full h-10 px-4 rounded-input bg-base-dark border border-white/15 text-sm text-text-primary placeholder-text-muted focus:border-brand focus:outline-none transition-all"
             @keyup.enter="addGroup"
           />
+          <select
+            v-model="newGroupPanitiaId"
+            class="w-full h-10 px-4 rounded-input bg-base-dark border border-white/15 text-sm text-text-primary focus:border-brand focus:outline-none transition-all"
+          >
+            <option value="">(Opsional) Pilih Pendamping</option>
+            <option v-for="account in panitiaAccounts" :key="account.id" :value="account.id">
+              {{ account.name }}
+            </option>
+          </select>
           <div class="flex gap-2">
             <BaseButton variant="primary" full-width @click="addGroup">
               <Save class="w-4 h-4 inline mr-1" />
@@ -959,22 +1001,35 @@ const logout = () => {
         >
           <div class="flex items-center gap-3">
             <div class="flex-1 min-w-0">
-              <div v-if="editingGroup === g.id" class="flex items-center gap-2">
+              <div v-if="editingGroup === g.id" class="flex items-center gap-2 flex-wrap">
                 <input
                   v-model="editGroupName"
-                  class="flex-1 h-9 px-3 rounded-input bg-base-dark border border-white/15 text-sm text-text-primary focus:border-brand focus:outline-none"
+                  class="flex-1 min-w-[120px] h-9 px-3 rounded-input bg-base-dark border border-white/15 text-sm text-text-primary focus:border-brand focus:outline-none"
                   @keyup.enter="renameGroup(g)"
                 />
-                <button @click="renameGroup(g)" class="w-9 h-9 rounded-full bg-teal/15 flex items-center justify-center active:scale-90">
+                <select
+                  v-model="editGroupPanitiaId"
+                  class="flex-1 min-w-[120px] h-9 px-3 rounded-input bg-base-dark border border-white/15 text-xs text-text-primary focus:border-brand focus:outline-none"
+                >
+                  <option value="">Tanpa Pendamping</option>
+                  <option v-for="account in panitiaAccounts" :key="account.id" :value="account.id">
+                    {{ account.name }}
+                  </option>
+                </select>
+                <button @click="renameGroup(g)" class="w-9 h-9 shrink-0 rounded-full bg-teal/15 flex items-center justify-center active:scale-90">
                   <CheckCircle2 class="w-4 h-4 text-teal" />
                 </button>
-                <button @click="editingGroup = null" class="w-9 h-9 rounded-full glass-1 flex items-center justify-center active:scale-90">
+                <button @click="editingGroup = null" class="w-9 h-9 shrink-0 rounded-full glass-1 flex items-center justify-center active:scale-90">
                   <X class="w-4 h-4 text-text-muted" />
                 </button>
               </div>
               <template v-else>
                 <h3 class="text-sm font-semibold text-text-primary">{{ g.name }}</h3>
                 <p class="text-xs text-text-muted mt-0.5">{{ g.memberCount }} anggota</p>
+                <p v-if="g.panitia" class="text-[10px] text-brand mt-1 flex items-center gap-1">
+                  <Shield class="w-3 h-3" />
+                  Pendamping: {{ g.panitia.name }} {{ g.panitia.divisi ? `(${g.panitia.divisi})` : '' }}
+                </p>
               </template>
             </div>
             <div v-if="editingGroup !== g.id" class="flex gap-2">

@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { supabase } from '../_shared/supabase.ts'
-import { requireParticipantOrAdmin, requireAdmin, getUser } from '../_shared/auth.ts'
+import { requireParticipantOrAdmin, requireAdmin, requirePanitia, getUser } from '../_shared/auth.ts'
 import { sanitize } from '../_shared/validation.ts'
 
 // ========== USER ROUTES ==========
@@ -22,14 +22,50 @@ groupRoutes.get('/', requireParticipantOrAdmin, async (c) => {
   })))
 })
 
+// GET /groups/panitia - list kelompok untuk panitia yang login
+groupRoutes.get('/panitia', requirePanitia, async (c) => {
+  const user = getUser(c)
+  
+  const { data, error } = await supabase
+    .from('groups')
+    .select('id, name, created_at')
+    .eq('panitia_id', user.sub)
+    .order('name', { ascending: true })
+
+  if (error) return c.json({ message: 'Gagal memuat kelompok bimbingan' }, 500)
+
+  // Hitung member per group
+  const groupIds = (data || []).map(g => g.id)
+  let memberCounts: Record<string, number> = {}
+  if (groupIds.length > 0) {
+    const { data: users } = await supabase
+      .from('users')
+      .select('group_id')
+      .not('group_id', 'is', null)
+      .eq('role', 'participant')
+      .in('group_id', groupIds)
+
+    for (const u of users || []) {
+      if (u.group_id) memberCounts[u.group_id] = (memberCounts[u.group_id] || 0) + 1
+    }
+  }
+
+  return c.json((data || []).map(g => ({
+    id: g.id,
+    name: g.name,
+    memberCount: memberCounts[g.id] || 0,
+    createdAt: g.created_at,
+  })))
+})
+
 // ========== ADMIN ROUTES ==========
 export const groupAdminRoutes = new Hono()
 
-// GET /admin/groups — list semua kelompok dengan member count
+// GET /admin/groups - list semua kelompok dengan member count dan mentor
 groupAdminRoutes.get('/', requireAdmin, async (c) => {
   const { data: groups, error } = await supabase
     .from('groups')
-    .select('id, name, created_at')
+    .select('id, name, created_at, panitia_id, panitia:users!groups_panitia_id_fkey(id, name, divisi)')
     .order('name', { ascending: true })
 
   if (error) return c.json({ message: 'Gagal memuat kelompok' }, 500)
@@ -53,22 +89,25 @@ groupAdminRoutes.get('/', requireAdmin, async (c) => {
   return c.json((groups || []).map(g => ({
     id: g.id,
     name: g.name,
+    panitiaId: g.panitia_id,
+    panitia: g.panitia,
     memberCount: memberCounts[g.id] || 0,
     createdAt: g.created_at,
   })))
 })
 
-// POST /admin/groups — buat kelompok baru
+// POST /admin/groups - buat kelompok baru
 groupAdminRoutes.post('/', requireAdmin, async (c) => {
-  const body = await c.req.json<{ name?: string }>()
+  const body = await c.req.json<{ name?: string, panitiaId?: string }>()
   const name = sanitize(body.name || '', 100)
+  const panitiaId = body.panitiaId || null
 
   if (!name) return c.json({ message: 'Nama kelompok wajib diisi' }, 400)
 
   const { data, error } = await supabase
     .from('groups')
-    .insert({ name })
-    .select('id, name, created_at')
+    .insert({ name, panitia_id: panitiaId })
+    .select('id, name, panitia_id, created_at')
     .single()
 
   if (error) {
@@ -86,24 +125,31 @@ groupAdminRoutes.post('/', requireAdmin, async (c) => {
   return c.json({
     id: data.id,
     name: data.name,
+    panitiaId: data.panitia_id,
     memberCount: 0,
     createdAt: data.created_at,
   }, 201)
 })
 
-// PATCH /admin/groups/:id — rename kelompok
+// PATCH /admin/groups/:id - rename kelompok atau assign panitia
 groupAdminRoutes.patch('/:id', requireAdmin, async (c) => {
   const id = c.req.param('id')
-  const body = await c.req.json<{ name?: string }>()
+  const body = await c.req.json<{ name?: string, panitiaId?: string }>()
   const name = sanitize(body.name || '', 100)
+  const panitiaId = body.panitiaId !== undefined ? body.panitiaId : undefined
 
   if (!name) return c.json({ message: 'Nama kelompok wajib diisi' }, 400)
 
+  const updateData: any = { name }
+  if (panitiaId !== undefined) {
+    updateData.panitia_id = panitiaId || null
+  }
+
   const { data, error } = await supabase
     .from('groups')
-    .update({ name })
+    .update(updateData)
     .eq('id', id)
-    .select('id, name, created_at')
+    .select('id, name, panitia_id, created_at')
     .single()
 
   if (error) {
@@ -117,10 +163,10 @@ groupAdminRoutes.patch('/:id', requireAdmin, async (c) => {
 
   const admin = getUser(c)
   await supabase.from('admin_logs').insert({
-    admin_id: admin.sub, action: 'rename_group', target: id,
+    admin_id: admin.sub, action: 'update_group', target: id,
   })
 
-  return c.json({ id: data.id, name: data.name, createdAt: data.created_at })
+  return c.json({ id: data.id, name: data.name, panitiaId: data.panitia_id, createdAt: data.created_at })
 })
 
 // DELETE /admin/groups/:id — hapus kelompok (users group_id → null)
