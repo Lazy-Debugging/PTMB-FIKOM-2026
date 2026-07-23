@@ -8,7 +8,7 @@ const showPrompt = ref(false)
 onMounted(() => {
   // Check if it's iOS
   const userAgent = window.navigator.userAgent.toLowerCase()
-  const isIos = /iphone|ipad|ipod/.test(userAgent)
+  const isIos = /iphone|ipad|ipod/.test(userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
   
   // Check if it's already installed
   const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone
@@ -20,7 +20,7 @@ onMounted(() => {
     // Adding a slight delay so it doesn't pop up instantly
     setTimeout(() => {
       showPrompt.value = true
-    }, 2000)
+    }, 500)
   }
 })
 
