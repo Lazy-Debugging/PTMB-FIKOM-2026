@@ -1,0 +1,25 @@
+import { ref, computed, onMounted, onUnmounted } from 'vue'
+
+export function useReducedMotion() {
+  const prefersReducedMotion = ref(false)
+  let mediaQuery = null
+
+  const update = () => {
+    prefersReducedMotion.value = mediaQuery?.matches ?? false
+  }
+
+  onMounted(() => {
+    mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+    update()
+    mediaQuery.addEventListener('change', update)
+  })
+
+  onUnmounted(() => {
+    mediaQuery?.removeEventListener('change', update)
+  })
+
+  return {
+    prefersReducedMotion,
+    shouldAnimate: computed(() => !prefersReducedMotion.value)
+  }
+}

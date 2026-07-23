@@ -1,0 +1,193 @@
+{
+  "project": {
+    "name": "PTMB Fikom SCU",
+    "full_name": "Penerimaan Tamu Mahasiswa Baru - Fakultas Ilmu Komunikasi Soegijapranata Catholic University",
+    "type": "Progressive Web App (PWA)",
+    "purpose": "Platform digital untuk peserta PTMB Fikom SCU — unlock challenge dari panitia, kumpulkan poin, dan berbagi kesan & pesan di digital wall anonim.",
+    "target_users": ["Peserta PTMB (mahasiswa baru)", "Panitia PTMB"],
+    "event_scale": "~120 peserta, 1–2 hari acara"
+  },
+
+  "core_features": [
+    {
+      "id": "challenge_unlock",
+      "name": "Challenge Unlock",
+      "description": "Peserta membuka tantangan dengan memasukkan kode 4 karakter dari panitia, atau scan QR code.",
+      "mechanics": {
+        "method": ["Kode 4 digit/huruf manual", "Scan QR code"],
+        "anti_cheat": "Tiap kode hanya bisa digunakan sekali per akun",
+        "fallback": "Kode manual tersedia jika kamera atau QR bermasalah"
+      },
+      "user_flow": "Terima kode dari panitia → Buka halaman Unlock → Input kode → Challenge terbuka → Poin otomatis bertambah"
+    },
+    {
+      "id": "point_system",
+      "name": "Point System",
+      "description": "Setiap challenge yang diselesaikan memberikan poin. Poin terakumulasi dan ditampilkan di leaderboard real-time.",
+      "mechanics": {
+        "poin_per_challenge": "Bervariasi (80–200 poin tergantung tingkat kesulitan)",
+        "leaderboard": "Real-time, update otomatis saat peserta menyelesaikan challenge",
+        "visibility": "Semua peserta bisa melihat ranking satu sama lain"
+      }
+    },
+    {
+      "id": "digital_wall",
+      "name": "Digital Wall",
+      "description": "Tembok digital berdesain bata fisik tempat peserta menulis kesan dan pesan secara anonim. Ditampilkan sebagai sticky note berwarna-warni.",
+      "mechanics": {
+        "anonymity": "Penuh — tidak ada nama, NIM, atau identitas apapun yang tampil",
+        "display_style": "Sticky note dengan rotasi acak di atas background tembok bata",
+        "tags": ["kesan", "pesan"],
+        "color_scheme": "Warna note dipilih acak dari palet yang dikurasi",
+        "projector_mode": "Mode fullscreen untuk ditayangkan di layar besar saat acara, dengan animasi note baru masuk"
+      },
+      "user_flow": "Buka halaman Wall → Tulis pesan (maks 80 karakter) → Kirim → Note muncul langsung di tembok"
+    },
+    {
+      "id": "dashboard",
+      "name": "Dashboard Peserta",
+      "description": "Halaman utama yang menampilkan ringkasan progress peserta.",
+      "components": [
+        "Total poin terkumpul",
+        "Posisi ranking saat ini",
+        "Progress bar jumlah challenge selesai",
+        "Daftar semua challenge beserta status (selesai / aktif / terkunci)"
+      ]
+    }
+  ],
+
+  "pages": [
+    {
+      "id": "home",
+      "name": "Dashboard / Home",
+      "nav_icon": "home",
+      "content": ["Greeting dengan nama peserta", "Stat card poin & ranking", "Progress bar challenge", "List semua challenge"]
+    },
+    {
+      "id": "unlock",
+      "name": "Unlock Challenge",
+      "nav_icon": "lock-open",
+      "content": ["Input kode 4 karakter (per kotak)", "Tombol submit", "QR code scanner mock", "Toast notifikasi sukses / gagal"]
+    },
+    {
+      "id": "leaderboard",
+      "name": "Leaderboard",
+      "nav_icon": "trophy",
+      "content": ["Ranking peserta real-time", "Highlight baris 'kamu'", "Avatar inisial berwarna", "Poin per peserta"]
+    },
+    {
+      "id": "wall",
+      "name": "Digital Wall",
+      "nav_icon": "wall",
+      "content": ["Background tekstur tembok bata", "Sticky note anonim berwarna-warni", "Input pesan baru", "Counter jumlah pesan"]
+    }
+  ],
+
+  "design_system": {
+    "visual_tone": "Dark & modern — navy gelap sebagai base, purple vibrant sebagai brand utama, teal untuk sukses/poin",
+    "color_palette": {
+      "primary": "#534AB7",
+      "primary_light": "#7F77DD",
+      "primary_bg": "#EEEDFE",
+      "base_dark": "#1a1a2e",
+      "success": "#1D9E75",
+      "success_bg": "#E1F5EE",
+      "warning": "#EF9F27"
+    },
+    "typography": {
+      "scale": ["26px heading brand", "18px section heading", "14px body", "12px label/caption"],
+      "weight": ["400 regular", "500 medium"]
+    },
+    "components": {
+      "challenge_card": "Card dengan ikon status (check / lock / lock-open), nama challenge, deskripsi, dan poin",
+      "code_input": "4 kotak terpisah, auto-focus ke kotak berikutnya, auto-submit saat semua terisi",
+      "sticky_note": "Border-radius kecil, rotasi acak ±2deg, tag kesan/pesan, label Anonim dengan ikon ghost",
+      "leaderboard_row": "Rank badge (gold/silver/bronze/abu), avatar inisial, nama, poin"
+    },
+    "navigation": "Bottom navigation bar 4 item: Home, Unlock, Ranking, Wall"
+  },
+
+  "tech_stack": {
+    "recommended": {
+      "frontend": "Vue 3 + Vite + Tailwind CSS",
+      "pwa_plugin": "vite-plugin-pwa (service worker + installable)",
+      "state_management": "Pinia",
+      "backend_db": "Supabase (PostgreSQL + Auth + Realtime + Storage)",
+      "hosting_frontend": "Cloudflare Pages (gratis, CDN global)",
+      "hosting_backend": "Railway (jika butuh custom backend — Hono.js)"
+    },
+    "optional_backend": {
+      "framework": "Hono.js",
+      "reason": "Jika butuh validasi challenge custom, anti-cheat lebih ketat, atau logika bisnis kompleks di server"
+    },
+    "realtime": "Supabase Realtime subscription — broadcast otomatis ke semua klien saat ada INSERT baru (wall & leaderboard)",
+    "auth": "Login ringan dengan NIM atau kode unik peserta (tidak perlu OAuth)",
+    "estimated_cost": "Rp 0 untuk event 1–2 hari (semua dalam free tier)"
+  },
+
+  "database_entities": [
+    {
+      "table": "users",
+      "fields": ["id", "nim", "name", "created_at"],
+      "notes": "Peserta login dengan NIM atau kode unik yang diberikan panitia"
+    },
+    {
+      "table": "challenges",
+      "fields": ["id", "title", "description", "points", "unlock_code", "qr_token", "order"],
+      "notes": "Diisi panitia sebelum acara. unlock_code adalah kode 4 karakter yang diberikan ke peserta"
+    },
+    {
+      "table": "challenge_completions",
+      "fields": ["id", "user_id", "challenge_id", "completed_at"],
+      "notes": "Unique constraint pada (user_id, challenge_id) untuk mencegah double claim"
+    },
+    {
+      "table": "wall_messages",
+      "fields": ["id", "content", "tag", "color_index", "created_at"],
+      "notes": "Tidak ada user_id — fully anonymous. color_index menentukan warna sticky note"
+    }
+  ],
+
+  "pwa_requirements": {
+    "service_worker": "Cache aset statis (JS, CSS, font) untuk loading cepat di venue dengan sinyal lemah",
+    "installable": "manifest.json dengan icon, theme_color #1a1a2e, display standalone",
+    "push_notifications": "Notifikasi saat challenge baru dibuka oleh panitia",
+    "offline_fallback": "Halaman offline sederhana jika tidak ada koneksi sama sekali"
+  },
+
+  "admin_panel": {
+    "needed": true,
+    "features": [
+      "Buat & kelola challenge (judul, deskripsi, poin, kode)",
+      "Generate QR code per challenge",
+      "Monitor leaderboard real-time",
+      "Moderasi wall message (hapus jika tidak pantas)",
+      "Mode proyektor untuk digital wall (fullscreen, animasi)"
+    ]
+  },
+
+  "constraints": [
+    "Harus ringan di HP (PWA, bukan native app)",
+    "Tidak memerlukan install dari App Store / Play Store",
+    "Berjalan baik di venue dengan sinyal terbatas (service worker cache)",
+    "Zero cost atau biaya minimal (semua free tier)",
+    "Tim developer kecil (kemungkinan mahasiswa IS/TI)",
+    "Timeline pengembangan singkat (event driven)"
+  ],
+
+  "agent_instructions": {
+    "context": "Ini adalah proyek PWA untuk acara orientasi mahasiswa baru Fikom SCU bernama PTMB. Semua keputusan desain, fitur, dan tech stack sudah ditentukan dalam dokumen ini.",
+    "tone": "Gunakan bahasa Indonesia yang ramah dan semangat. Target pengguna adalah mahasiswa baru usia 17–20 tahun.",
+    "do": [
+      "Selalu referensikan warna brand: purple #534AB7, navy #1a1a2e, teal #1D9E75",
+      "Pastikan semua pesan wall bersifat anonim — jangan tampilkan identitas apapun",
+      "Poin dan ranking harus konsisten di seluruh halaman",
+      "Validasi kode challenge di server side untuk mencegah cheat"
+    ],
+    "dont": [
+      "Jangan tampilkan identitas pengirim di digital wall",
+      "Jangan izinkan kode challenge digunakan dua kali oleh user yang sama",
+      "Jangan gunakan library berat yang memperlambat loading di HP"
+    ]
+  }
+}
