@@ -3,6 +3,7 @@ import { computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import AppLayout from './components/layout/AppLayout.vue'
 import Toast from './components/ui/Toast.vue'
+import IosInstallPrompt from './components/ui/IosInstallPrompt.vue'
 import { useAuthStore } from './stores/authStore.js'
 
 const route = useRoute()
@@ -24,5 +25,6 @@ onMounted(async () => {
       </transition>
     </router-view>
   </AppLayout>
+  <IosInstallPrompt />
   <Toast />
 </template>
