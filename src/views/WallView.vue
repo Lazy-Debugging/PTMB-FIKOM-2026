@@ -205,55 +205,57 @@ const sessionChipClass = (s) =>
     </div>
 
     <!-- Write Overlay (normal mode) -->
-    <div
-      v-if="showWriteOverlay && mode === 'open' && canPostWall"
-      class="fixed inset-0 z-[60] flex flex-col justify-end bg-base-dark/80 backdrop-blur-md"
-      @click.self="showWriteOverlay = false"
-    >
-      <GlassSurface level="3" class="rounded-t-[28px] p-6 pb-10">
-        <div class="w-10 h-1 rounded-full bg-base-border mx-auto mb-5"></div>
-        <div class="flex items-center justify-between mb-5">
-          <h3 class="text-base font-semibold text-text-primary">Tulis Pesan</h3>
-          <button
-            @click="showWriteOverlay = false"
-            class="w-9 h-9 rounded-full bg-base-dark flex items-center justify-center active:scale-90 transition-all"
+    <Teleport to="body">
+      <div
+        v-if="showWriteOverlay && mode === 'open' && canPostWall && !isImmersive"
+        class="fixed inset-0 z-[60] flex flex-col justify-end bg-base-dark/80 backdrop-blur-md animate-fade-in"
+        @click.self="showWriteOverlay = false"
+      >
+        <GlassSurface level="3" class="rounded-t-[28px] p-6 pb-10">
+          <div class="w-10 h-1 rounded-full bg-base-border mx-auto mb-5"></div>
+          <div class="flex items-center justify-between mb-5">
+            <h3 class="text-base font-semibold text-text-primary">Tulis Pesan</h3>
+            <button
+              @click="showWriteOverlay = false"
+              class="w-9 h-9 rounded-full bg-base-dark flex items-center justify-center active:scale-90 transition-all"
+            >
+              <X class="w-4 h-4 text-text-muted" />
+            </button>
+          </div>
+          <p class="text-xs text-text-muted mb-2">Pilih Sesi</p>
+          <GlassSurface level="1" class="p-2 flex gap-1 overflow-x-auto scrollbar-hide mb-4">
+            <button
+              v-for="s in sessions.slice(1)"
+              :key="s"
+              @click="selectedSession = s"
+              class="px-3 py-2 rounded-xl text-xs font-medium whitespace-nowrap transition-all border"
+              :class="selectedSession === s
+                ? 'border-brand text-brand bg-brand/10'
+                : 'border-white/15 text-text-secondary bg-base-dark hover:border-royal/40'"
+            >
+              {{ s }}
+            </button>
+          </GlassSurface>
+          <BaseTextarea
+            v-model="newMessage"
+            rows="3"
+            maxlength="120"
+            placeholder="Tulis pesan anonim untuk sesi ini..."
+            show-counter
+          />
+          <BaseButton
+            variant="primary"
+            size="lg"
+            full-width
+            class="mt-4"
+            :disabled="!newMessage.trim()"
+            @click="handleSubmit"
           >
-            <X class="w-4 h-4 text-text-muted" />
-          </button>
-        </div>
-        <p class="text-xs text-text-muted mb-2">Pilih Sesi</p>
-        <GlassSurface level="1" class="p-2 flex gap-1 overflow-x-auto scrollbar-hide mb-4">
-          <button
-            v-for="s in sessions.slice(1)"
-            :key="s"
-            @click="selectedSession = s"
-            class="px-3 py-2 rounded-xl text-xs font-medium whitespace-nowrap transition-all border"
-            :class="selectedSession === s
-              ? 'border-brand text-brand bg-brand/10'
-              : 'border-white/15 text-text-secondary bg-base-dark hover:border-royal/40'"
-          >
-            {{ s }}
-          </button>
+            Kirim Pesan
+          </BaseButton>
         </GlassSurface>
-        <BaseTextarea
-          v-model="newMessage"
-          rows="3"
-          maxlength="120"
-          placeholder="Tulis pesan anonim untuk sesi ini..."
-          show-counter
-        />
-        <BaseButton
-          variant="primary"
-          size="lg"
-          full-width
-          class="mt-4"
-          :disabled="!newMessage.trim()"
-          @click="handleSubmit"
-        >
-          Kirim Pesan
-        </BaseButton>
-      </GlassSurface>
-    </div>
+      </div>
+    </Teleport>
 
   <!-- Immersive / Fullscreen overlay -->
   <Teleport to="body">
