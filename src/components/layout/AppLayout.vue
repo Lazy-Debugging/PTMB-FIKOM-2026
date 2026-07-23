@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import BottomNav from './BottomNav.vue'
 import OfflineBanner from '@/components/ui/OfflineBanner.vue'
 import { useSettingsStore } from '@/stores/settingsStore.js'
+import { useAuthStore } from '@/stores/authStore.js'
 import { Wrench } from 'lucide-vue-next'
 
 defineProps({
@@ -12,6 +13,7 @@ defineProps({
 
 const route = useRoute()
 const settingsStore = useSettingsStore()
+const authStore = useAuthStore()
 
 const isAdminRoute = computed(() => route.path.startsWith('/admin'))
 const showMaintenance = computed(() => settingsStore.maintenance && !isAdminRoute.value)
@@ -49,7 +51,7 @@ onMounted(() => {
     </main>
 
     <!-- Bottom navigation (conditional) -->
-    <BottomNav v-if="!hideNav && !showMaintenance" />
+    <BottomNav v-if="!hideNav && !showMaintenance && authStore.isLoggedIn" />
 
     <!-- Offline indicator -->
     <OfflineBanner v-if="!showMaintenance" />
