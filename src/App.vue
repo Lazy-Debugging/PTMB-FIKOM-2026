@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import AppLayout from './components/layout/AppLayout.vue'
 import Toast from './components/ui/Toast.vue'
 import IosInstallPrompt from './components/ui/IosInstallPrompt.vue'
+import ReloadPrompt from './components/ui/ReloadPrompt.vue'
 import { useAuthStore } from './stores/authStore.js'
 
 const route = useRoute()
@@ -26,5 +27,6 @@ onMounted(async () => {
     </router-view>
   </AppLayout>
   <IosInstallPrompt />
+  <ReloadPrompt />
   <Toast />
 </template>

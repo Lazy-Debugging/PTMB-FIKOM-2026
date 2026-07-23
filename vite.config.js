@@ -19,7 +19,7 @@ export default defineConfig({
     vue(),
     tailwindcss(),
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt',
       manifest: {
         name: 'PTMB Fikom SCU 2026',
         short_name: 'PTMB 2026',
