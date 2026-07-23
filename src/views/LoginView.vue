@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { Download } from 'lucide-vue-next'
+import { Download, Smartphone } from 'lucide-vue-next'
 import logoUrl from '@/assets/images/logo.png'
 import GlassSurface from '@/components/ui/GlassSurface.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
@@ -65,6 +65,17 @@ const handleInstall = async () => {
     toast.success('App berhasil dipasang! Cari di home screen kamu.')
   }
 }
+
+// iOS detection for install guide link
+const showIosGuide = ref(false)
+const checkIos = () => {
+  if (typeof window === 'undefined') return
+  const ua = navigator.userAgent.toLowerCase()
+  const isiOS = /iphone|ipad|ipod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone
+  showIosGuide.value = isiOS && !standalone
+}
+checkIos()
 
 const handleLogin = async () => {
   if (!nim.value.trim() || !accessCode.value.trim()) return
@@ -156,6 +167,28 @@ const handleLogin = async () => {
         </div>
       </GlassSurface>
     </div>
+
+    <!-- iOS Install Guide Link -->
+    <a
+      v-if="showIosGuide"
+      href="/install.html"
+      class="fixed bottom-6 left-1/2 -translate-x-1/2 w-[calc(100%-40px)] max-w-sm animate-slide-up z-50"
+    >
+      <GlassSurface level="1" class="p-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-full glass-2 flex items-center justify-center shrink-0">
+            <Smartphone class="w-4 h-4 text-brand" />
+          </div>
+          <div class="flex-1 min-w-0">
+            <p class="text-sm font-medium text-text-primary truncate">Install di iPhone</p>
+            <p class="text-[10px] text-text-secondary leading-tight mt-0.5">
+              Tap untuk panduan install ke Home Screen
+            </p>
+          </div>
+          <span class="text-xs text-brand font-semibold shrink-0">Lihat →</span>
+        </div>
+      </GlassSurface>
+    </a>
 
     <!-- Admin Login Modal -->
     <div v-if="showAdminModal" class="fixed inset-0 z-50 flex items-center justify-center px-5 backdrop-blur-sm bg-base-dark/80 animate-fade-in" @click.self="showAdminModal = false">
