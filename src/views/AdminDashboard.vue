@@ -191,7 +191,7 @@ async function doImport() {
 // === Panitia ===
 const newPanitia = ref({ name: '', points: 50, sessionDate: '', panitiaIds: [] })
 const showAddPanitia = ref(false)
-const newPanitiaAccount = ref({ nim: '', name: '', challengeIds: [] })
+const newPanitiaAccount = ref({ nim: '', name: '', challengeIds: [], accessCode: '' })
 const showAddPanitiaAccount = ref(false)
 const panitiaAccounts = ref([])
 const showPanitiaImport = ref(false)
@@ -260,9 +260,10 @@ async function addPanitiaAccount() {
       nim: newPanitiaAccount.value.nim.trim(),
       name: newPanitiaAccount.value.name.trim(),
       challengeIds: newPanitiaAccount.value.challengeIds,
+      accessCode: newPanitiaAccount.value.accessCode?.trim() || undefined,
     })
     panitiaCredentials.value = [result]
-    newPanitiaAccount.value = { nim: '', name: '', challengeIds: [] }
+    newPanitiaAccount.value = { nim: '', name: '', challengeIds: [], accessCode: '' }
     showAddPanitiaAccount.value = false
     await loadPanitiaAccounts()
     toast.success(`Akun panitia dibuat. Kode: ${result.accessCode}`)
@@ -303,8 +304,9 @@ function parsePanitiaCSV() {
   const nimIndex = header.indexOf('nim')
   const nameIndex = header.indexOf('nama') >= 0 ? header.indexOf('nama') : header.indexOf('name')
   const challengeIndex = header.indexOf('challenge') >= 0 ? header.indexOf('challenge') : header.indexOf('game')
+  const passwordIndex = header.indexOf('password') >= 0 ? header.indexOf('password') : header.indexOf('kode')
   if (nimIndex < 0 || nameIndex < 0 || challengeIndex < 0) {
-    toast.error('Header harus berisi: nim,nama,challenge')
+    toast.error('Header harus berisi minimal: nim,nama,challenge')
     return
   }
 
@@ -320,6 +322,7 @@ function parsePanitiaCSV() {
       name: parts[nameIndex] || '',
       challengeNames,
       challengeIds,
+      accessCode: passwordIndex >= 0 ? parts[passwordIndex] : '',
       missingChallenges: challengeNames.filter((name) => !challengeStore.panitiaList.some((item) => item.id === name || item.name.toLowerCase() === name.toLowerCase())),
     }
   }).filter((row) => row.nim && row.name)
@@ -682,6 +685,11 @@ const logout = () => {
             placeholder="Nama panitia"
             class="w-full h-10 px-4 rounded-input bg-base-dark border border-white/15 text-sm text-text-primary placeholder-text-muted focus:border-brand focus:outline-none transition-all"
           />
+          <input
+            v-model="newPanitiaAccount.accessCode"
+            placeholder="Kode Akses / Password (Opsional)"
+            class="w-full h-10 px-4 rounded-input bg-base-dark border border-white/15 text-sm text-text-primary placeholder-text-muted focus:border-brand focus:outline-none transition-all"
+          />
           <div>
             <label class="block text-xs font-medium text-text-secondary mb-1.5">Challenge yang ditugaskan</label>
             <select
@@ -709,7 +717,7 @@ const logout = () => {
             <Upload class="w-4 h-4 text-royal" />
             <h3 class="text-sm font-semibold text-text-primary">Import CSV Akun Panitia</h3>
           </div>
-          <p class="text-xs text-text-muted">Format: <code class="text-brand">nim,nama,challenge</code>. Pisahkan beberapa challenge dengan <code class="text-brand">;</code>.</p>
+          <p class="text-xs text-text-muted">Format: <code class="text-brand">nim,nama,challenge,password</code> (password opsional). Pisahkan beberapa challenge dengan <code class="text-brand">;</code>.</p>
           <input
             type="file"
             accept=".csv,text/csv"
@@ -719,7 +727,7 @@ const logout = () => {
           <textarea
             v-model="panitiaCsvText"
             rows="5"
-            placeholder="nim,nama,challenge&#10;PAN001,Andi,Pos 1 — Ice Breaking&#10;PAN002,Budi,Pos 2 — Games Tebak;Pos 3 — Photo Challenge"
+            placeholder="nim,nama,challenge,password&#10;PAN001,Andi,Pos 1 — Ice Breaking,rahasia123&#10;PAN002,Budi,Pos 2 — Games Tebak;Pos 3 — Photo Challenge,"
             class="w-full p-3 rounded-input bg-base-dark border border-white/15 text-xs text-text-primary placeholder-text-muted focus:border-brand focus:outline-none transition-all font-mono"
           ></textarea>
           <div class="flex gap-2">

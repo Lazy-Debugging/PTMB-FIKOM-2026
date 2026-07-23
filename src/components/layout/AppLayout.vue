@@ -46,7 +46,7 @@ onMounted(() => {
     </div>
 
     <!-- Main content area -->
-    <main v-if="!showMaintenance" class="relative z-10 pb-[6.5rem]">
+    <main v-if="!showMaintenance" class="relative z-10 pb-[6.5rem] pt-[env(safe-area-inset-top,0px)]">
       <slot />
     </main>
 

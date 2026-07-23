@@ -1,4 +1,4 @@
-﻿<script setup>
+<script setup>
 import { useRoute, useRouter } from 'vue-router'
 import { computed, ref, nextTick, onMounted } from 'vue'
 import { Home, LockOpen, Trophy, StickyNote, Target, MessageCircleQuestion } from 'lucide-vue-next'
@@ -16,18 +16,21 @@ const participantNavItems = [
   { path: '/unlock', label: 'Unlock', icon: LockOpen },
   { path: '/qna', label: 'QnA', icon: MessageCircleQuestion },
   { path: '/leaderboard', label: 'Rank', icon: Trophy },
-  { path: '/wall', label: 'Wall', icon: StickyNote, minEventDay: 2 },
+  { path: '/wall', label: 'Wall', icon: StickyNote },
 ]
 
 const panitiaNavItems = [
   { path: '/panitia/dashboard', label: 'Game', icon: Target },
   { path: '/leaderboard', label: 'Rank', icon: Trophy },
-  { path: '/wall', label: 'Wall', icon: StickyNote, minEventDay: 2 },
+  { path: '/wall', label: 'Wall', icon: StickyNote },
 ]
 
 const navItems = computed(() => {
   const items = authStore.isPanitia ? panitiaNavItems : participantNavItems
-  return items.filter((item) => !item.minEventDay || settingsStore.eventDay >= item.minEventDay)
+  return items.filter((item) => {
+    if (item.path === '/wall' && settingsStore.wallMode !== 'open') return false
+    return !item.minEventDay || settingsStore.eventDay >= item.minEventDay
+  })
 })
 
 const ready = ref(false)
