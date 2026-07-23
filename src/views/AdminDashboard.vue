@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   LogOut, Target, MessageCircleQuestion, Users, Trophy,
@@ -18,6 +18,9 @@ import { useToast } from '@/composables/useToast.js'
 import { groupService } from '@/services/groupService.js'
 import { userService } from '@/services/userService.js'
 import { panitiaAccountService } from '@/services/panitiaAccountService.js'
+import html2canvas from 'html2canvas'
+import GIF from 'gif.js'
+import GifExporter from '@/components/wall/GifExporter.vue'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -390,6 +393,11 @@ const handleWallMode = async (mode) => {
 }
 
 const isExportingWall = ref(false)
+const isExportingGif = ref(false)
+const gifProgress = ref(0)
+const wallMessagesForGif = ref([])
+const gifExporterRef = ref(null)
+
 const downloadWallCsv = async () => {
   isExportingWall.value = true
   try {
@@ -408,6 +416,85 @@ const downloadWallCsv = async () => {
     alert(err.message)
   } finally {
     isExportingWall.value = false
+  }
+}
+
+const downloadWallGif = async () => {
+  if (isExportingGif.value) return
+  isExportingGif.value = true
+  gifProgress.value = 0
+  try {
+    const response = await fetch(`${import.meta.env.VITE_API_URL}/admin/wall/export?format=json`, {
+      headers: { 'Authorization': `Bearer ${authStore.token}` }
+    })
+    if (!response.ok) throw new Error('Gagal memuat pesan')
+    const msgs = await response.json()
+    // Ambil maksimal 30 pesan terbaru untuk performa
+    wallMessagesForGif.value = msgs.slice(-30).reverse()
+
+    await nextTick()
+    
+    const exporter = gifExporterRef.value
+    if (!exporter) throw new Error('GifExporter tidak ditemukan')
+    
+    exporter.startRenderMode()
+    await nextTick()
+    // Beri waktu sejenak agar background terender
+    await new Promise(r => setTimeout(r, 500))
+
+    const gif = new GIF({
+      workers: 2,
+      quality: 10,
+      width: 1080,
+      height: 1080,
+      workerScript: '/gif.worker.js',
+      debug: false
+    })
+
+    const totalSlides = exporter.slidesCount
+    if (totalSlides === 0) {
+      throw new Error('Tidak ada pesan untuk dirender')
+    }
+    
+    for (let i = 0; i < totalSlides; i++) {
+      exporter.setSlide(i)
+      await nextTick()
+      // Tunggu DOM update dan gaya di-apply
+      await new Promise(r => setTimeout(r, 100))
+      
+      const canvas = await html2canvas(exporter.renderEl, {
+        scale: 1, 
+        useCORS: true,
+        backgroundColor: '#211713',
+        logging: false
+      })
+      gif.addFrame(canvas, { delay: 2500 })
+      gifProgress.value = Math.round(((i + 1) / totalSlides) * 50)
+    }
+
+    exporter.endRenderMode()
+
+    gif.on('progress', p => {
+      gifProgress.value = 50 + Math.round(p * 50)
+    })
+
+    gif.on('finished', (blob) => {
+      const url = window.URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `digital_wall_${new Date().toISOString().slice(0,10)}.gif`
+      a.click()
+      window.URL.revokeObjectURL(url)
+      isExportingGif.value = false
+      gifProgress.value = 0
+    })
+
+    gif.render()
+  } catch (err) {
+    alert(err.message)
+    isExportingGif.value = false
+    gifProgress.value = 0
+    if (gifExporterRef.value) gifExporterRef.value.endRenderMode()
   }
 }
 
@@ -567,18 +654,40 @@ const logout = () => {
             </button>
           </div>
           
-          <BaseButton 
-            variant="secondary" 
-            size="sm" 
-            full-width 
-            class="mt-3" 
-            :disabled="isExportingWall"
-            @click="downloadWallCsv"
-          >
-            <Download class="w-3.5 h-3.5 mr-1.5" />
-            {{ isExportingWall ? 'Mengekspor...' : 'Ekspor CSV Pesan' }}
-          </BaseButton>
+          <div class="flex gap-2 mt-3">
+            <BaseButton 
+              variant="secondary" 
+              size="sm" 
+              class="flex-1"
+              :disabled="isExportingWall || isExportingGif"
+              @click="downloadWallCsv"
+            >
+              <Download class="w-3.5 h-3.5 mr-1.5" />
+              CSV
+            </BaseButton>
+            <BaseButton 
+              variant="secondary" 
+              size="sm" 
+              class="flex-1 overflow-hidden relative"
+              :disabled="isExportingWall || isExportingGif"
+              @click="downloadWallGif"
+            >
+              <!-- Progress bar background -->
+              <div 
+                v-if="isExportingGif" 
+                class="absolute inset-y-0 left-0 bg-brand/30 transition-all duration-300"
+                :style="{ width: `${gifProgress}%` }"
+              ></div>
+              <span class="relative z-10 flex items-center justify-center">
+                <Download class="w-3.5 h-3.5 mr-1.5" />
+                {{ isExportingGif ? `GIF (${gifProgress}%)` : 'GIF' }}
+              </span>
+            </BaseButton>
+          </div>
         </GlassSurface>
+        
+        <!-- Komponen rahasia untuk merender GIF (off-screen) -->
+        <GifExporter ref="gifExporterRef" :messages="wallMessagesForGif" />
       </div>
 
       <!-- Panitia -->
