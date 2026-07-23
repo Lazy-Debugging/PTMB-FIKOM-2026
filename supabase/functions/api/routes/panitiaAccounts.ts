@@ -189,7 +189,7 @@ panitiaAccountRoutes.post('/import', requireAdmin, async (c) => {
   for (const row of rows) {
     const result = await createPanitiaAccount(row, challenges)
     if ('error' in result) {
-      skipped.push({ nim: row.nim?.trim() || '(kosong)', reason: result.error })
+      skipped.push({ nim: row.nim?.trim() || '(kosong)', reason: result.error || 'Gagal memproses' })
     } else {
       created.push(result)
     }
