@@ -67,11 +67,12 @@ userRoutes.get('/', requireAdmin, async (c) => {
 
 // POST /admin/users — tambah 1 peserta
 userRoutes.post('/', requireAdmin, async (c) => {
-  const body = await c.req.json<{ nim?: string; name?: string; groupName?: string; groupId?: string }>()
+  const body = await c.req.json<{ nim?: string; name?: string; groupName?: string; groupId?: string; accessCode?: string }>()
   const nim = body.nim?.trim()
   const name = body.name?.trim()
   const groupName = body.groupName?.trim()
   const groupId = body.groupId?.trim() || null
+  let accessCode = body.accessCode?.trim()
 
   if (!nim || !name) {
     return c.json({ message: 'NIM dan nama wajib diisi' }, 400)
@@ -88,7 +89,9 @@ userRoutes.post('/', requireAdmin, async (c) => {
     return c.json({ message: 'NIM sudah terdaftar' }, 409)
   }
 
-  const accessCode = generateAccessCode(6)
+  if (!accessCode) {
+    accessCode = generateAccessCode(6)
+  }
 
   // Hash kode akses via SQL function
   const { data: hashData, error: hashError } = await supabase.rpc('hash_access_code', {

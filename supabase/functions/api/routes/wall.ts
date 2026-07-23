@@ -24,10 +24,7 @@ async function getSettings() {
 wallRoutes.get('/', requireAuth, async (c) => {
   const settings = await getSettings()
 
-  // eventDay 1 → wall kosong
-  if (settings.eventDay === 1) {
-    return c.json([])
-  }
+  // (Logika eventDay 1 dihapus agar tunduk pada wallMode)
 
   const { data, error } = await supabase
     .from('wall_messages')
@@ -53,10 +50,7 @@ wallRoutes.post('/', requireParticipantOrAdmin, async (c) => {
   const user = getUser(c)
   const settings = await getSettings()
 
-  // eventDay enforcement: hari 1 → wall ditolak
-  if (settings.eventDay === 1) {
-    return c.json({ message: 'Wall belum dibuka' }, 423)
-  }
+  // (Logika eventDay 1 dihapus agar tunduk pada wallMode)
 
   // wallMode enforcement
   if (settings.wallMode !== 'open') {

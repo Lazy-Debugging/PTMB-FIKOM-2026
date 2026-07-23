@@ -105,4 +105,27 @@ export const qnaService = {
       body: JSON.stringify({ isAnswered }),
     })
   },
+
+  async createSession(title, speaker, time) {
+    if (IS_MOCK) {
+      await mockDelay(300)
+      const s = { id: Date.now(), title, speaker, time, status: 'locked', questionCount: 0 }
+      MOCK_SESSIONS.push(s)
+      return s
+    }
+    return apiRequest('/admin/qna/sessions', {
+      method: 'POST',
+      body: JSON.stringify({ title, speaker, time })
+    })
+  },
+
+  async deleteSession(sessionId) {
+    if (IS_MOCK) {
+      await mockDelay(300)
+      const index = MOCK_SESSIONS.findIndex((s) => s.id === sessionId)
+      if (index >= 0) MOCK_SESSIONS.splice(index, 1)
+      return { success: true }
+    }
+    return apiRequest(`/admin/qna/sessions/${sessionId}`, { method: 'DELETE' })
+  },
 }

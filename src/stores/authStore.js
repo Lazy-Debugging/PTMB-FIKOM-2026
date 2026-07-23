@@ -53,8 +53,11 @@ export const useAuthStore = defineStore('auth', () => {
       const data = await authService.verifySession()
       user.value = data.user
       return true
-    } catch {
-      logout()
+    } catch (e) {
+      const msg = e?.message || ''
+      if (!msg.toLowerCase().includes('failed to fetch') && !msg.toLowerCase().includes('network')) {
+        logout()
+      }
       return false
     }
   }

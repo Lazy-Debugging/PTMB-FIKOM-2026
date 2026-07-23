@@ -1,4 +1,4 @@
-﻿<script setup>
+<script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import {
@@ -24,7 +24,7 @@ const authStore = useAuthStore()
 const toast = useToast()
 const challengeStore = useChallengeStore()
 const { mode: wallMode, loadSettings: loadWallSettings, changeMode } = useWall()
-const { sessions: qnaSessions, questions: qnaQuestions, loadSessions: loadQnASessions, loadQuestions, toggleSession, markAnswered } = useQnA()
+const { sessions: qnaSessions, questions: qnaQuestions, loadSessions: loadQnASessions, loadQuestions, toggleSession, markAnswered, createSession, deleteSession } = useQnA()
 
 const activeTab = ref('overview')
 
@@ -121,9 +121,10 @@ async function addParticipant() {
       name: newParticipant.value.name.trim(),
       groupId: newParticipant.value.groupId || null,
       groupName: selectedGroup?.name || null,
+      accessCode: newParticipant.value.accessCode?.trim() || undefined,
     })
     toast.success(`Peserta dibuat. Kode: ${result.accessCode}`)
-    newParticipant.value = { nim: '', name: '', groupId: '' }
+    newParticipant.value = { nim: '', name: '', groupId: '', accessCode: '' }
     showAddParticipant.value = false
     loadParticipants()
     loadGroups()
@@ -187,7 +188,7 @@ async function doImport() {
 }
 
 // === Panitia ===
-const newPanitia = ref({ name: '', points: 50, scheduledDay: 1, panitiaIds: [] })
+const newPanitia = ref({ name: '', points: 50, sessionDate: '', panitiaIds: [] })
 const showAddPanitia = ref(false)
 const newPanitiaAccount = ref({ nim: '', name: '', challengeIds: [] })
 const showAddPanitiaAccount = ref(false)
@@ -220,7 +221,7 @@ const addPanitia = async () => {
       color: '#FF6B5C',
     })
     challengeStore.panitiaList.push(created)
-    newPanitia.value = { name: '', points: 50, scheduledDay: 1, panitiaIds: [] }
+    newPanitia.value = { name: '', points: 50, sessionDate: '', panitiaIds: [] }
     showAddPanitia.value = false
     toast.success('Panitia ditambahkan')
   } catch (e) {
@@ -229,6 +230,7 @@ const addPanitia = async () => {
 }
 
 const deletePanitia = async (id) => {
+  if (!confirm('Hapus challenge ini? Semua data terkait akan ikut terhapus.')) return
   try {
     const { panitiaService } = await import('@/services/panitiaService.js')
     await panitiaService.delete(id)
@@ -248,8 +250,8 @@ async function loadPanitiaAccounts() {
 }
 
 async function addPanitiaAccount() {
-  if (!newPanitiaAccount.value.nim.trim() || !newPanitiaAccount.value.name.trim() || !newPanitiaAccount.value.challengeIds.length) {
-    toast.error('NIM, nama, dan minimal satu challenge wajib diisi')
+  if (!newPanitiaAccount.value.nim.trim() || !newPanitiaAccount.value.name.trim()) {
+    toast.error('NIM dan nama wajib diisi')
     return
   }
   try {
@@ -381,15 +383,37 @@ const handleWallMode = async (m) => {
   } catch {}
 }
 
-// === QnA ===
+const viewingSession = ref(null)
+const showAddQnA = ref(false)
+const newQnA = ref({ title: '', speaker: '', time: '' })
+
 const handleToggleQnA = (id, currentStatus) => {
   const newStatus = currentStatus === 'open' ? 'locked' : 'open'
   toggleSession(id, newStatus)
 }
 
-const viewingSession = ref(null)
 const handleMarkAnswered = (sid, qid) => {
   markAnswered(qid, sid, true)
+}
+
+const addQnASession = async () => {
+  if (!newQnA.value.title.trim()) return
+  try {
+    await createSession(newQnA.value.title.trim(), newQnA.value.speaker.trim(), newQnA.value.time.trim())
+    newQnA.value = { title: '', speaker: '', time: '' }
+    showAddQnA.value = false
+  } catch (e) {
+    // Error handled in useQnA
+  }
+}
+
+const handleDeleteQnA = async (s) => {
+  if (!confirm(`Hapus sesi "${s.title}" beserta seluruh pertanyaannya?`)) return
+  try {
+    await deleteSession(s.id)
+  } catch (e) {
+    // Error handled
+  }
 }
 
 // === Computed ===
@@ -560,13 +584,10 @@ const logout = () => {
               class="w-20 h-10 px-3 rounded-input bg-base-dark border border-white/15 text-sm text-text-primary placeholder-text-muted focus:border-brand focus:outline-none transition-all"
             />
             <input
-              v-model.number="newPanitia.scheduledDay"
-              type="number"
-              min="1"
-              max="10"
-              placeholder="Hari"
-              class="w-16 h-10 px-3 rounded-input bg-base-dark border border-white/15 text-sm text-text-primary placeholder-text-muted focus:border-brand focus:outline-none transition-all"
-              title="Hari terbuka"
+              v-model="newPanitia.sessionDate"
+              type="date"
+              class="w-32 h-10 px-3 rounded-input bg-base-dark border border-white/15 text-sm text-text-primary focus:border-brand focus:outline-none transition-all"
+              title="Tanggal Terbuka"
             />
             <div class="flex gap-2 flex-1">
               <BaseButton variant="primary" full-width @click="addPanitia">
@@ -598,7 +619,7 @@ const logout = () => {
               <p v-if="p.location" class="text-xs text-text-muted">{{ p.location }}</p>
               <div class="flex items-center gap-3 mt-2">
                 <span class="text-xs text-text-muted">{{ p.points }} pts</span>
-                <span v-if="p.scheduledDay" class="text-xs text-text-muted font-medium bg-white/5 px-2 py-0.5 rounded-full">Hari {{ p.scheduledDay }}</span>
+                <span v-if="p.sessionDate" class="text-xs text-text-muted font-medium bg-white/5 px-2 py-0.5 rounded-full">{{ p.sessionDate }}</span>
               </div>
               <p v-if="getChallengePanitiaNames(p)" class="text-[10px] text-royal mt-2 truncate">
                 Panitia: {{ getChallengePanitiaNames(p) }}
@@ -854,12 +875,17 @@ const logout = () => {
         <GlassSurface v-if="showAddParticipant" level="2" class="p-4 space-y-3">
           <input
             v-model="newParticipant.nim"
-            placeholder="NIM (e.g. L20012345)"
+            placeholder="NIM (e.g. 24.N1.0001)"
             class="w-full h-10 px-4 rounded-input bg-base-dark border border-white/15 text-sm text-text-primary placeholder-text-muted focus:border-brand focus:outline-none transition-all"
           />
           <input
             v-model="newParticipant.name"
             placeholder="Nama lengkap"
+            class="w-full h-10 px-4 rounded-input bg-base-dark border border-white/15 text-sm text-text-primary placeholder-text-muted focus:border-brand focus:outline-none transition-all"
+          />
+          <input
+            v-model="newParticipant.accessCode"
+            placeholder="Kode Akses / Password (Opsional)"
             class="w-full h-10 px-4 rounded-input bg-base-dark border border-white/15 text-sm text-text-primary placeholder-text-muted focus:border-brand focus:outline-none transition-all"
           />
           <select
@@ -941,7 +967,42 @@ const logout = () => {
       <!-- QnA -->
       <div v-if="activeTab === 'qna'" class="space-y-4">
         <template v-if="!viewingSession">
-          <h2 class="text-sm font-semibold text-text-primary">Kontrol Sesi QnA</h2>
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-text-primary">Kontrol Sesi QnA</h2>
+            <BaseButton
+              variant="primary"
+              size="sm"
+              @click="showAddQnA = !showAddQnA"
+            >
+              <Plus class="w-3.5 h-3.5" />
+              Tambah
+            </BaseButton>
+          </div>
+
+          <GlassSurface v-if="showAddQnA" level="2" class="p-4 space-y-3">
+            <input
+              v-model="newQnA.title"
+              placeholder="Judul Sesi"
+              class="w-full h-10 px-4 rounded-input bg-base-dark border border-white/15 text-sm text-text-primary placeholder-text-muted focus:border-brand focus:outline-none transition-all"
+            />
+            <input
+              v-model="newQnA.speaker"
+              placeholder="Pembicara"
+              class="w-full h-10 px-4 rounded-input bg-base-dark border border-white/15 text-sm text-text-primary placeholder-text-muted focus:border-brand focus:outline-none transition-all"
+            />
+            <input
+              v-model="newQnA.time"
+              placeholder="Waktu (e.g. 09:00 - 10:30)"
+              class="w-full h-10 px-4 rounded-input bg-base-dark border border-white/15 text-sm text-text-primary placeholder-text-muted focus:border-brand focus:outline-none transition-all"
+            />
+            <div class="flex gap-2">
+              <BaseButton variant="primary" full-width @click="addQnASession">
+                <Save class="w-4 h-4 inline mr-1" />
+                Simpan
+              </BaseButton>
+              <BaseButton variant="secondary" @click="showAddQnA = false">Batal</BaseButton>
+            </div>
+          </GlassSurface>
           <GlassSurface
             v-for="s in qnaSessions"
             :key="s.id"
@@ -977,6 +1038,12 @@ const logout = () => {
                   class="w-10 h-10 rounded-full glass-1 flex items-center justify-center transition-all hover:border-royal/40 active:scale-90"
                 >
                   <Eye class="w-4 h-4 text-royal" />
+                </button>
+                <button
+                  @click="handleDeleteQnA(s)"
+                  class="w-10 h-10 rounded-full glass-1 flex items-center justify-center transition-all hover:border-warning/40 active:scale-90"
+                >
+                  <Trash2 class="w-4 h-4 text-warning" />
                 </button>
               </div>
             </div>

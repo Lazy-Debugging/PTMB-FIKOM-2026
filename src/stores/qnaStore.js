@@ -86,9 +86,31 @@ export const useQnAStore = defineStore('qna', () => {
     }
   }
 
+  async function createSession(title, speaker, time) {
+    try {
+      const s = await qnaService.createSession(title, speaker, time)
+      sessions.value.push(s)
+      return s
+    } catch (e) {
+      error.value = e.message
+      throw e
+    }
+  }
+
+  async function deleteSession(sessionId) {
+    try {
+      await qnaService.deleteSession(sessionId)
+      sessions.value = sessions.value.filter(s => s.id !== sessionId)
+      delete questions.value[sessionId]
+    } catch (e) {
+      error.value = e.message
+      throw e
+    }
+  }
+
   return {
     sessions, questions, isLoading, error,
     fetchSessions, fetchQuestions, submitQuestion, upvote,
-    toggleSession, markAnswered,
+    toggleSession, markAnswered, createSession, deleteSession,
   }
 })

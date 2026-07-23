@@ -64,8 +64,8 @@ async function createPanitiaAccount(row: PanitiaImportRow, challenges: { id: str
   if (existing?.length) return { error: 'NIM sudah terdaftar' }
 
   const { resolved, missing } = resolveChallengeIds(row, challenges)
-  if (!resolved.length) return { error: 'Challenge wajib diisi' }
-  if (missing.length) return { error: `Challenge tidak ditemukan: ${missing.join(', ')}` }
+  // Challenge opsional
+  if (missing.length > 0) return { error: `Challenge tidak ditemukan: ${missing.join(', ')}` }
 
   const accessCode = generateAccessCode(6)
   const accessCodeHash = await hashCode(accessCode)

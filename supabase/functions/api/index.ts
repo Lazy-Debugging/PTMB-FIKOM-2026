@@ -14,13 +14,13 @@ import { supabase } from './_shared/supabase.ts'
 const app = new Hono()
 
 // CORS — batasi ke domain app (production: ganti dengan URL deploy)
-const allowedOrigins = (Deno.env.get('ALLOWED_ORIGINS') || '*').split(',')
 app.use('*', cors({
-  origin: allowedOrigins.length === 1 && allowedOrigins[0] === '*' ? '*' : allowedOrigins,
+  origin: (origin) => origin || '*', // Dynamic reflect untuk menghindari masalah CORS gateway
   allowHeaders: ['Content-Type', 'Authorization'],
   allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   exposeHeaders: ['Content-Length'],
   maxAge: 600,
+  credentials: true,
 }))
 
 // Health check

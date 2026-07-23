@@ -8,13 +8,7 @@ insert into public.users (id, nim, name, access_code_hash, role, group_name) val
   ('a0000000-0000-0000-0000-000000000001', 'ADMIN001', 'Admin PTMB', crypt('CYBER-0X26', gen_salt('bf', 10)), 'admin', null)
 on conflict (nim) do update set access_code_hash = excluded.access_code_hash;
 
--- ========== PESERTA DUMMY (3 akun) ==========
--- Kode akses: ABC123, DEF456, GHI789
-insert into public.users (nim, name, access_code_hash, role, group_name) values
-  ('L20012345', 'Andi Saputra',  crypt('ABC123', gen_salt('bf', 10)), 'participant', 'Kelompok 1'),
-  ('L20012346', 'Budi Hartono',  crypt('DEF456', gen_salt('bf', 10)), 'participant', 'Kelompok 1'),
-  ('L20012347', 'Citra Lestari', crypt('GHI789', gen_salt('bf', 10)), 'participant', 'Kelompok 2')
-on conflict (nim) do update set access_code_hash = excluded.access_code_hash;
+-- ========== PESERTA DUMMY (Dihapus sesuai permintaan) ==========
 
 -- ========== CHALLENGES DUMMY ==========
 insert into public.challenges (name, location, points, session_day, status, icon, color) values

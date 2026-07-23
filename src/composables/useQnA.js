@@ -57,6 +57,26 @@ export function useQnA() {
     }
   }
 
+  async function createSession(title, speaker, time) {
+    try {
+      await store.createSession(title, speaker, time)
+      toast.success('Sesi berhasil dibuat')
+    } catch (e) {
+      toast.error('Gagal membuat sesi QnA')
+      throw e
+    }
+  }
+
+  async function deleteSession(sessionId) {
+    try {
+      await store.deleteSession(sessionId)
+      toast.success('Sesi berhasil dihapus')
+    } catch (e) {
+      toast.error('Gagal menghapus sesi QnA')
+      throw e
+    }
+  }
+
   return {
     sessions,
     questions,
@@ -68,5 +88,7 @@ export function useQnA() {
     vote,
     toggleSession,
     markAnswered,
+    createSession,
+    deleteSession,
   }
 }
