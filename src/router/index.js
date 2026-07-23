@@ -74,9 +74,10 @@ const router = createRouter({
 })
 
 router.beforeEach(async (to, from, next) => {
+  const isStandalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone
   const hasSeenBumper = localStorage.getItem('ptmb_has_seen_bumper')
 
-  if (to.path === '/bumper' && hasSeenBumper) {
+  if (to.path === '/bumper' && (hasSeenBumper || isStandalone)) {
     next('/login')
     return
   }
