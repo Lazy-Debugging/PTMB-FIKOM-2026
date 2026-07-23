@@ -38,6 +38,7 @@ const ready = ref(false)
 const touchStartX = ref(0)
 const touchStartY = ref(0)
 const swiping = ref(false)
+const dragOffset = ref(0)
 
 const activeIndex = computed(() => {
   const idx = navItems.value.findIndex((item) => route.path === item.path || route.path.startsWith(item.path + '/'))
@@ -61,15 +62,22 @@ function onTouchMove(e) {
   const dy = e.touches[0].clientY - touchStartY.value
   if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy)) {
     swiping.value = true
+    // Smooth resistance for iOS-like drag
+    dragOffset.value = dx * 0.35
   }
 }
 
 function onTouchEnd(e) {
   if (!swiping.value) return
   const dx = e.changedTouches[0].clientX - touchStartX.value
-  const threshold = 48
+  const threshold = 40
+  
+  // Snap back immediately
+  dragOffset.value = 0
+  
   if (dx <= -threshold) goTo(Math.min(navItems.value.length - 1, activeIndex.value + 1))
   else if (dx >= threshold) goTo(Math.max(0, activeIndex.value - 1))
+  
   swiping.value = false
 }
 
@@ -87,8 +95,12 @@ onMounted(async () => {
   >
     <div class="mx-auto max-w-md">
       <div
-        class="bottom-nav__track relative h-16 rounded-full px-1.5"
-        :style="{ '--nav-count': navItems.length }"
+        class="bottom-nav__track relative h-16 rounded-full px-1.5 transition-transform"
+        :class="swiping ? 'duration-0' : 'duration-300 ease-out'"
+        :style="{ 
+          '--nav-count': navItems.length,
+          transform: `translate3d(${dragOffset}px, 0, 0)`
+        }"
         @touchstart.passive="onTouchStart"
         @touchmove.passive="onTouchMove"
         @touchend.passive="onTouchEnd"
@@ -140,7 +152,7 @@ onMounted(async () => {
   touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
-  transform: translateZ(0);
+  /* Remove static transform as it's handled by inline style now */
 }
 
 .bottom-nav__pill {

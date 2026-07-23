@@ -306,31 +306,33 @@ onUnmounted(() => {
     <!-- QR Scanner overlay -->
     <div
       v-if="showScanner"
-      class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-base-dark/95 backdrop-blur-lg p-6"
+      class="fixed inset-0 z-[60] bg-base-dark flex flex-col items-center justify-center animate-fade-in"
     >
-      <button
-        @click="stopScanner"
-        class="absolute top-6 right-6 w-10 h-10 rounded-full glass-1 flex items-center justify-center active:scale-90"
-      >
-        <X class="w-5 h-5 text-text-secondary" />
-      </button>
-
       <div class="qr-scanner__viewport">
         <div id="qr-reader" class="qr-scanner__camera"></div>
-
-        <div class="qr-scanner__frame pointer-events-none">
+      </div>
+      
+      <div class="absolute inset-0 pointer-events-none z-10 flex flex-col items-center justify-center bg-base-dark/50" style="backdrop-filter: blur(2px);">
+        <h2 class="text-xl font-semibold text-white drop-shadow-md mb-2">Scan QR Code</h2>
+        <p class="text-sm text-white/80 drop-shadow-md text-center px-8 mb-8">
+          Arahkan kamera ke QR Code panitia.
+        </p>
+        
+        <div class="relative w-64 h-64 border border-white/20 rounded-xl" style="box-shadow: 0 0 0 4000px rgba(15, 30, 44, 0.5);">
           <div class="absolute top-0 left-0 w-8 h-8 border-t-4 border-l-4 border-brand rounded-tl-xl"></div>
           <div class="absolute top-0 right-0 w-8 h-8 border-t-4 border-r-4 border-brand rounded-tr-xl"></div>
           <div class="absolute bottom-0 left-0 w-8 h-8 border-b-4 border-l-4 border-brand rounded-bl-xl"></div>
           <div class="absolute bottom-0 right-0 w-8 h-8 border-b-4 border-r-4 border-brand rounded-br-xl"></div>
-          <div class="qr-scanner__scanline absolute left-0 right-0 h-[2px] bg-brand/70"></div>
+          <div class="qr-scanner__scanline absolute left-0 right-0 h-[2px] bg-brand/80 shadow-[0_0_8px_rgba(255,107,92,0.8)]"></div>
         </div>
       </div>
 
-      <h2 class="text-lg font-semibold text-text-primary mb-2">Arahkan ke QR Code</h2>
-      <p class="text-sm text-text-secondary text-center">
-        Scanner akan otomatis membaca kode dari panitia.
-      </p>
+      <button
+        @click="stopScanner"
+        class="absolute top-10 right-6 w-12 h-12 rounded-full glass-1 flex items-center justify-center active:scale-90 z-20 hover:bg-white/10"
+      >
+        <X class="w-6 h-6 text-white" />
+      </button>
     </div>
 
     <!-- Camera Permission Dialog -->
@@ -412,15 +414,12 @@ onUnmounted(() => {
 
 <style scoped>
 .qr-scanner__viewport {
-  position: relative;
-  width: min(100%, 320px);
-  aspect-ratio: 4 / 3;
-  margin-bottom: 2rem;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 1rem;
   background: #0f1e2c;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
 }
 
 .qr-scanner__camera {
@@ -445,36 +444,16 @@ onUnmounted(() => {
   display: none !important;
 }
 
-.qr-scanner__frame {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 58.5%;
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%);
-}
-
 .qr-scanner__scanline {
-  opacity: 0;
-  animation: qrScanline 2.2s ease-in-out infinite;
+  top: 0;
+  animation: scan 2s linear infinite;
 }
 
-@keyframes qrScanline {
-  0%, 12% {
-    top: 0;
-    opacity: 0;
-  }
-  25% {
-    opacity: 0.85;
-  }
-  82% {
-    top: calc(100% - 2px);
-    opacity: 0.85;
-  }
-  100% {
-    top: calc(100% - 2px);
-    opacity: 0;
-  }
+@keyframes scan {
+  0% { top: 0; opacity: 0; }
+  10% { opacity: 1; }
+  90% { opacity: 1; }
+  100% { top: 100%; opacity: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
