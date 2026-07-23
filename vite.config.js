@@ -38,7 +38,7 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api/],
+        navigateFallbackDenylist: [/^\/api/, /^\/install\.html/],
         runtimeCaching: [
           {
             urlPattern: /^https?:\/\/[^/]+\/(?:functions\/v1\/)?api\/(auth|panitia\/scan|panitia\/unlock-manual)/,

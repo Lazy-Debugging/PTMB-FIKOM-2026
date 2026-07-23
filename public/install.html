@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0F1E2C">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="PTMB 2026">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="/icons/icon-192x192.png">
+  <title>Install PTMB 2026</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Inter', system-ui, sans-serif;
+      background: #0F1E2C;
+      color: #e8edf2;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .card {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 20px;
+      padding: 32px 24px;
+      max-width: 380px;
+      width: 100%;
+      text-align: center;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+    }
+    .icon-wrap {
+      width: 80px; height: 80px;
+      border-radius: 20px;
+      background: rgba(255,107,92,0.15);
+      border: 1px solid rgba(255,107,92,0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 20px;
+    }
+    .icon-wrap img { width: 56px; height: 56px; border-radius: 12px; }
+    h1 { font-size: 20px; font-weight: 600; margin-bottom: 8px; }
+    .subtitle { font-size: 14px; color: #8899aa; line-height: 1.6; margin-bottom: 24px; }
+    .steps {
+      background: rgba(0,0,0,0.3);
+      border-radius: 12px;
+      padding: 16px;
+      border: 1px solid rgba(255,255,255,0.05);
+      text-align: left;
+    }
+    .step {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 8px 0;
+    }
+    .step + .step { border-top: 1px solid rgba(255,255,255,0.05); }
+    .step-num {
+      width: 24px; height: 24px;
+      border-radius: 50%;
+      background: rgba(255,107,92,0.2);
+      color: #FF6B5C;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 700;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .step-text { font-size: 13px; color: #aabbcc; line-height: 1.5; }
+    .step-text strong { color: #e8edf2; }
+    .share-icon {
+      display: inline-block;
+      vertical-align: middle;
+      margin: 0 2px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(255,255,255,0.08);
+      padding: 2px 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(255,255,255,0.1);
+      font-weight: 500;
+      color: #e8edf2;
+    }
+    .debug {
+      margin-top: 24px;
+      font-size: 10px;
+      color: rgba(255,255,255,0.2);
+      word-break: break-all;
+    }
+    .btn-open {
+      display: inline-block;
+      margin-top: 24px;
+      padding: 12px 32px;
+      background: linear-gradient(135deg, #FF6B5C, #FF8F6B);
+      color: white;
+      text-decoration: none;
+      border-radius: 12px;
+      font-weight: 600;
+      font-size: 14px;
+    }
+    .already-installed {
+      display: none;
+      color: #35C4BE;
+      font-size: 14px;
+      margin-top: 16px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="icon-wrap">
+      <img src="/icons/icon-192x192.png" alt="PTMB 2026" onerror="this.outerHTML='<span style=font-size:40px>📱</span>'">
+    </div>
+    <h1>Install PTMB 2026</h1>
+    <p class="subtitle">Install aplikasi PTMB Fikom SCU 2026 di iPhone kamu agar bisa diakses langsung dari Home Screen.</p>
+
+    <div class="steps" id="install-steps">
+      <div class="step">
+        <span class="step-num">1</span>
+        <span class="step-text">
+          Tekan ikon 
+          <span class="share-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5B8DEF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+          </span>
+          <strong>Share</strong> di bar bawah Safari
+        </span>
+      </div>
+      <div class="step">
+        <span class="step-num">2</span>
+        <span class="step-text">
+          Scroll ke bawah, lalu pilih <span class="badge">➕ Add to Home Screen</span>
+        </span>
+      </div>
+      <div class="step">
+        <span class="step-num">3</span>
+        <span class="step-text">
+          Ketuk <strong>Add</strong> di pojok kanan atas. Selesai! 🎉
+        </span>
+      </div>
+    </div>
+
+    <p class="already-installed" id="already-msg">✅ Aplikasi sudah ter-install!</p>
+
+    <a href="/" class="btn-open">Buka Aplikasi PTMB</a>
+
+    <p class="debug" id="debug-info"></p>
+  </div>
+
+  <script>
+    (function() {
+      var ua = navigator.userAgent;
+      var platform = navigator.platform || 'unknown';
+      var touch = navigator.maxTouchPoints || 0;
+      var isStandalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+
+      document.getElementById('debug-info').textContent = 
+        'UA: ' + ua.substring(0, 80) + '... | Platform: ' + platform + ' | Touch: ' + touch + ' | Standalone: ' + isStandalone;
+
+      if (isStandalone) {
+        document.getElementById('install-steps').style.display = 'none';
+        document.getElementById('already-msg').style.display = 'block';
+      }
+    })();
+  </script>
+</body>
+</html>
