@@ -41,3 +41,16 @@ export async function requireAdmin(c: Context, next: () => Promise<void>) {
 export function getUser(c: Context): JwtPayload {
   return c.get('user') as JwtPayload
 }
+
+/** Middleware: require panitia role. */
+export async function requirePanitia(c: Context, next: () => Promise<void>) {
+  const payload = await verifyToken(c.req.header('Authorization'))
+  if (!payload) {
+    return c.json({ message: 'Token tidak valid atau kedaluwarsa' }, 401)
+  }
+  if (payload.role !== 'panitia' && payload.role !== 'admin') {
+    return c.json({ message: 'Akses ditolak — panitia only' }, 403)
+  }
+  c.set('user', payload)
+  await next()
+}
