@@ -28,7 +28,7 @@ const panitiaNavItems = [
 const navItems = computed(() => {
   const items = authStore.isPanitia ? panitiaNavItems : participantNavItems
   return items.filter((item) => {
-    if (item.path === '/wall' && settingsStore.wallMode !== 'open') return false
+    if (item.path === '/wall' && settingsStore.wallMode === 'hidden') return false
     return !item.minEventDay || settingsStore.eventDay >= item.minEventDay
   })
 })

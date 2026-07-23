@@ -450,7 +450,7 @@ onMounted(async () => {
 
 const logout = () => {
   authStore.logout()
-  router.push('/admin')
+  router.push('/login')
 }
 </script>
 
