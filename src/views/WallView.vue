@@ -254,7 +254,6 @@ const sessionChipClass = (s) =>
         </BaseButton>
       </GlassSurface>
     </div>
-  </div>
 
   <!-- Immersive / Fullscreen overlay -->
   <Teleport to="body">
@@ -406,6 +405,7 @@ const sessionChipClass = (s) =>
     :messages="filteredMessages"
     @close="showShowcase = false"
   />
+  </div>
 </template>
 
 <style scoped>
