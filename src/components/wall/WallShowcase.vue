@@ -454,7 +454,10 @@ onBeforeUnmount(() => {
       </div>
 
       <!-- Top bar -->
-      <div class="absolute top-0 inset-x-0 z-30 flex items-center justify-between px-4 pt-4">
+      <div 
+        class="absolute top-0 inset-x-0 z-30 flex items-center justify-between px-4"
+        style="padding-top: calc(1rem + env(safe-area-inset-top, 0px));"
+      >
         <div class="flex items-center gap-2">
           <span
             v-if="phase === 'tour'"

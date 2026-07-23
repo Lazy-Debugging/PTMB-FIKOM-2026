@@ -439,9 +439,14 @@ onUnmounted(() => {
 
 .qr-scanner__camera :deep(canvas),
 .qr-scanner__camera :deep(#qr-shaded-region),
-.qr-scanner__camera :deep(#qr-reader__dashboard),
-.qr-scanner__camera :deep(#qr-reader__dashboard_section) {
+.qr-scanner__camera :deep(div[id^="qr-reader__dashboard"]),
+.qr-scanner__camera :deep(a),
+.qr-scanner__camera :deep(span) {
   display: none !important;
+}
+
+.qr-scanner__camera :deep(#qr-reader) {
+  color: transparent !important;
 }
 
 .qr-scanner__scanline {

@@ -5,7 +5,7 @@ import {
   LogOut, Target, MessageCircleQuestion, Users, Trophy,
   Plus, Trash2, Save, ChevronRight, Lock, Unlock, Eye,
   Shield, BarChart3, StickyNote, CheckCircle2, UsersRound,
-  Upload, Search, Edit3, X, QrCode
+  Upload, Search, Edit3, X, QrCode, Download
 } from 'lucide-vue-next'
 import GlassSurface from '@/components/ui/GlassSurface.vue'
 import StatCard from '@/components/ui/StatCard.vue'
@@ -381,12 +381,37 @@ const wallModes = [
   { value: 'locked', label: 'Locked', icon: Lock, color: 'text-warning' },
 ]
 
-const handleWallMode = async (m) => {
+const handleWallMode = async (mode) => {
   try {
-    await changeMode(m)
-  } catch {}
+    await changeMode(mode)
+  } catch (err) {
+    error.value = err.message
+  }
 }
 
+const isExportingWall = ref(false)
+const downloadWallCsv = async () => {
+  isExportingWall.value = true
+  try {
+    const response = await fetch(`${import.meta.env.VITE_API_URL}/admin/wall/export?format=csv`, {
+      headers: { 'Authorization': `Bearer ${authStore.token}` }
+    })
+    if (!response.ok) throw new Error('Gagal mengunduh CSV')
+    const blob = await response.blob()
+    const url = window.URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `digital_wall_${new Date().toISOString().slice(0,10)}.csv`
+    a.click()
+    window.URL.revokeObjectURL(url)
+  } catch (err) {
+    alert(err.message)
+  } finally {
+    isExportingWall.value = false
+  }
+}
+
+// QnA State
 const viewingSession = ref(null)
 const showAddQnA = ref(false)
 const newQnA = ref({ title: '', speaker: '', time: '' })
@@ -541,6 +566,18 @@ const logout = () => {
               <span class="text-xs font-medium" :class="wallMode === m.value ? m.color : 'text-text-muted'">{{ m.label }}</span>
             </button>
           </div>
+          
+          <BaseButton 
+            variant="secondary" 
+            size="sm" 
+            full-width 
+            class="mt-3" 
+            :disabled="isExportingWall"
+            @click="downloadWallCsv"
+          >
+            <Download class="w-3.5 h-3.5 mr-1.5" />
+            {{ isExportingWall ? 'Mengekspor...' : 'Ekspor CSV Pesan' }}
+          </BaseButton>
         </GlassSurface>
       </div>
 

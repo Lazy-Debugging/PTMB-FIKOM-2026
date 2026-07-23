@@ -189,7 +189,7 @@ const sessionChipClass = (s) =>
     <BaseButton
       v-if="mode === 'open' && canPostWall"
       variant="fab"
-      class="fixed bottom-24 right-5 z-20"
+      class="fixed bottom-32 right-5 z-20"
       @click="showWriteOverlay = true"
     >
       <Send class="w-5 h-5" />
@@ -198,7 +198,7 @@ const sessionChipClass = (s) =>
     <!-- Locked indicator -->
     <div
       v-if="mode === 'locked'"
-      class="fixed bottom-24 right-5 flex items-center gap-2 px-4 py-2.5 rounded-full glass-1 z-20"
+      class="fixed bottom-32 right-5 flex items-center gap-2 px-4 py-2.5 rounded-full glass-1 z-20"
     >
       <Lock class="w-4 h-4 text-warning" />
       <span class="text-xs text-text-secondary">Wall ditutup</span>
