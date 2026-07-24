@@ -92,4 +92,5 @@ export const useChallengeStore = defineStore('challenge', () => {
     panitiaList, isLoading, error, isScanning,
     totalPoints, completedCount, openCount, totalCount,
     fetchPanitia, scanQR, unlockManual, getPanitiaStatus,
+  }
 })
