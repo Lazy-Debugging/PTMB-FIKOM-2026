@@ -23,6 +23,7 @@ const myGroups = ref([])
 const selectedId = ref('')
 const qrPayload = ref('')
 const manualCode = ref('')
+const revealCode = ref('')
 const qrExpiresAt = ref(0)
 const now = ref(Date.now())
 const isLoading = ref(true)
@@ -76,6 +77,7 @@ async function refreshQr() {
     const data = await panitiaAccountService.getQr(selectedId.value)
     qrPayload.value = data.payload
     manualCode.value = data.manualCode
+    revealCode.value = data.revealCode
     qrExpiresAt.value = Date.now() + (data.expiresInSec || 60) * 1000
     now.value = Date.now()
   } catch (e) {
@@ -312,9 +314,15 @@ onBeforeUnmount(() => {
           </BaseButton>
         </div>
         
-        <div v-if="manualCode" class="mt-4 p-4 rounded-xl bg-base-dark border border-base-border text-center">
-          <p class="text-sm text-text-secondary mb-1">Kode Manual Akses:</p>
-          <p class="text-3xl font-mono font-bold tracking-widest text-brand mb-3">{{ manualCode }}</p>
+        <div v-if="manualCode || revealCode" class="mt-4 p-4 rounded-xl bg-base-dark border border-base-border text-center space-y-4">
+          <div v-if="revealCode">
+            <p class="text-sm text-text-secondary mb-1">Kode Pembuka Rahasia:</p>
+            <p class="text-3xl font-mono font-bold tracking-widest text-brand">{{ revealCode }}</p>
+          </div>
+          <div v-if="manualCode" class="pt-4 border-t border-white/5">
+            <p class="text-sm text-text-secondary mb-1">Kode Selesai Manual (Darurat):</p>
+            <p class="text-3xl font-mono font-bold tracking-widest text-teal">{{ manualCode }}</p>
+          </div>
           <BaseButton 
             variant="secondary" 
             class="w-full justify-center gap-2"

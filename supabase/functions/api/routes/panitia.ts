@@ -72,8 +72,16 @@ panitiaRoutes.get('/', requireAuth, async (c) => {
     .from('unlocks')
     .select('challenge_id')
     .eq('user_id', user.sub)
+    
+  // Ambil reveals user ini
+  const { data: reveals } = await supabase
+    .from('revealed_challenges')
+    .select('challenge_id')
+    .eq('user_id', user.sub)
 
   const scannedIds = new Set((unlocks || []).map(u => u.challenge_id))
+  const revealedIds = new Set((reveals || []).map(r => r.challenge_id))
+  
   const panitiaMap = user.role === 'admin' || user.role === 'participant'
     ? await getPanitiaByChallengeIds((challenges || []).map((challenge) => challenge.id))
     : null
@@ -82,18 +90,22 @@ panitiaRoutes.get('/', requireAuth, async (c) => {
     return c.json({ message: 'Gagal memuat assignment panitia' }, 500)
   }
 
-  return c.json((challenges || []).map(ch => ({
-    id: ch.id,
-    name: ch.name,
-    location: ch.location,
-    points: ch.points,
-    sessionDay: ch.session_day,
-    status: ch.status,
-    icon: ch.icon,
-    color: ch.color,
-    panitia: panitiaMap ? (panitiaMap[ch.id] || []) : [],
-    isUnlocked: scannedIds.has(ch.id),
-  })))
+  return c.json((challenges || []).map(ch => {
+    const isRevealed = revealedIds.has(ch.id) || user.role === 'admin' || user.role === 'panitia'
+    return {
+      id: ch.id,
+      name: isRevealed ? ch.name : 'Tantangan Rahasia',
+      location: isRevealed ? ch.location : null,
+      points: isRevealed ? ch.points : null,
+      sessionDay: ch.session_day,
+      status: ch.status,
+      icon: isRevealed ? ch.icon : 'HelpCircle',
+      color: isRevealed ? ch.color : '#888888',
+      panitia: panitiaMap ? (panitiaMap[ch.id] || []) : [],
+      isUnlocked: scannedIds.has(ch.id),
+      isRevealed: isRevealed,
+    }
+  }))
 })
 
 panitiaRoutes.get('/:id/qr', requireAuth, async (c) => {
@@ -109,7 +121,7 @@ panitiaRoutes.get('/:id/qr', requireAuth, async (c) => {
 
   const { data: challenge, error } = await supabase
     .from('challenges')
-    .select('id, qr_secret, status, manual_code')
+    .select('id, qr_secret, status, manual_code, reveal_code')
     .eq('id', id)
     .single()
 
@@ -120,6 +132,7 @@ panitiaRoutes.get('/:id/qr', requireAuth, async (c) => {
   return c.json({
     payload: `PTMB2026:${id}:${slot}:${sig}`,
     manualCode: challenge.manual_code,
+    revealCode: challenge.reveal_code,
     expiresInSec: 60,
     status: challenge.status,
   })
@@ -209,6 +222,85 @@ panitiaRoutes.post('/scan', requireParticipantOrAdmin, async (c) => {
     panitia: { id: challenge.id, name: challenge.name, points: challenge.points },
     totalPoints,
     newBadges: newBadges || [],
+  })
+})
+
+// POST /panitia/reveal — buka rahasia challenge
+panitiaRoutes.post('/reveal', requireParticipantOrAdmin, async (c) => {
+  const user = getUser(c)
+  const body = await c.req.json<{ challengeId?: string, revealCode?: string }>()
+  const challengeId = body.challengeId?.trim()
+  const revealCode = body.revealCode?.trim().toUpperCase()
+
+  if (!challengeId || !revealCode) {
+    return c.json({ message: 'Challenge ID dan kode rahasia wajib diisi' }, 400)
+  }
+
+  // Rate limit: 5 attempt per menit per user
+  const oneMinAgo = new Date(Date.now() - 60000).toISOString()
+  const { count: attemptCount } = await supabase
+    .from('admin_logs')
+    .select('id', { count: 'exact', head: true })
+    .eq('action', 'reveal_attempt')
+    .eq('admin_id', user.sub)
+    .gte('created_at', oneMinAgo)
+
+  if (attemptCount && attemptCount >= 10) {
+    return c.json({ message: 'Terlalu banyak percobaan, coba lagi dalam 1 menit' }, 429)
+  }
+
+  // Log attempt
+  await supabase.from('admin_logs').insert({
+    admin_id: user.sub,
+    action: 'reveal_attempt',
+    target: challengeId,
+  })
+
+  // Ambil challenge
+  const { data: challenge, error } = await supabase
+    .from('challenges')
+    .select('id, name, location, points, status, icon, color, reveal_code')
+    .eq('id', challengeId)
+    .single()
+
+  if (error || !challenge) return c.json({ message: 'Challenge tidak ditemukan' }, 400)
+
+  // Validasi kode
+  if (revealCode !== challenge.reveal_code?.toUpperCase()) {
+    return c.json({ message: 'Kode rahasia salah' }, 400)
+  }
+
+  // Cek existing
+  const { data: existing } = await supabase
+    .from('revealed_challenges')
+    .select('id')
+    .eq('user_id', user.sub)
+    .eq('challenge_id', challengeId)
+    .single()
+
+  if (!existing) {
+    // Insert
+    const { error: insertError } = await supabase
+      .from('revealed_challenges')
+      .insert({ user_id: user.sub, challenge_id: challengeId })
+
+    if (insertError && insertError.code !== '23505') {
+      return c.json({ message: 'Gagal membuka rahasia' }, 500)
+    }
+  }
+
+  return c.json({
+    success: true,
+    panitia: {
+      id: challenge.id,
+      name: challenge.name,
+      location: challenge.location,
+      points: challenge.points,
+      status: challenge.status,
+      icon: challenge.icon,
+      color: challenge.color,
+      isRevealed: true
+    }
   })
 })
 
@@ -310,7 +402,7 @@ export const panitiaAdminRoutes = new Hono()
 panitiaAdminRoutes.get('/', requireAdmin, async (c) => {
   const { data, error } = await supabase
     .from('challenges')
-    .select('id, name, location, points, session_day, status, icon, color, manual_code, created_at')
+    .select('id, name, location, points, session_day, status, icon, color, manual_code, reveal_code, created_at')
     .order('session_day', { ascending: true })
     .order('created_at', { ascending: true })
 
@@ -329,6 +421,7 @@ panitiaAdminRoutes.get('/', requireAdmin, async (c) => {
     icon: ch.icon,
     color: ch.color,
     manualCode: ch.manual_code,
+    revealCode: ch.reveal_code,
     panitia: panitiaMap[ch.id] || [],
     createdAt: ch.created_at,
   })))
@@ -365,6 +458,7 @@ panitiaAdminRoutes.post('/', requireAdmin, async (c) => {
 
   const qrSecret = crypto.randomUUID() + crypto.randomUUID()
   const manualCode = generateManualCode()
+  const revealCode = generateManualCode()
 
   const { data, error } = await supabase
     .from('challenges')
@@ -376,8 +470,9 @@ panitiaAdminRoutes.post('/', requireAdmin, async (c) => {
       color: body.color || 'blue',
       qr_secret: qrSecret,
       manual_code: manualCode,
+      reveal_code: revealCode,
     })
-    .select('id, name, location, points, session_day, status, icon, color, manual_code, created_at')
+    .select('id, name, location, points, session_day, status, icon, color, manual_code, reveal_code, created_at')
     .single()
 
   if (error) return c.json({ message: 'Gagal membuat challenge' }, 500)
@@ -401,7 +496,7 @@ panitiaAdminRoutes.post('/', requireAdmin, async (c) => {
   return c.json({
     id: data.id, name: data.name, location: data.location,
     points: data.points, sessionDay: data.session_day, status: data.status,
-    icon: data.icon, color: data.color, manualCode: data.manual_code,
+    icon: data.icon, color: data.color, manualCode: data.manual_code, revealCode: data.reveal_code,
     panitiaIds,
     createdAt: data.created_at,
   }, 201)
@@ -493,7 +588,7 @@ panitiaAdminRoutes.get('/:id/qr', requireAdmin, async (c) => {
 
   const { data: challenge, error } = await supabase
     .from('challenges')
-    .select('id, qr_secret, manual_code')
+    .select('id, qr_secret, manual_code, reveal_code')
     .eq('id', id)
     .single()
 
@@ -503,7 +598,7 @@ panitiaAdminRoutes.get('/:id/qr', requireAdmin, async (c) => {
   const sig = await hmacSign(challenge.qr_secret, `${id}:${slot}`)
   const payload = `PTMB2026:${id}:${slot}:${sig}`
 
-  return c.json({ payload, expiresInSec: 60, manualCode: challenge.manual_code })
+  return c.json({ payload, expiresInSec: 60, manualCode: challenge.manual_code, revealCode: challenge.reveal_code })
 })
 
 // POST /admin/panitia/:id/regenerate-code — regenerate manual code

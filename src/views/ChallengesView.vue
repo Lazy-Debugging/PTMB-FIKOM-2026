@@ -1,15 +1,22 @@
-﻿<script setup>
+<script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { Trophy, Lock, Unlock, CheckCircle2, MapPin, Users, Zap, Search, MessageCircle, Target } from 'lucide-vue-next'
+import { Trophy, Lock, Unlock, CheckCircle2, MapPin, Users, Zap, Search, MessageCircle, Target, X, AlertCircle } from 'lucide-vue-next'
 import GlassSurface from '@/components/ui/GlassSurface.vue'
 import ErrorState from '@/components/ui/ErrorState.vue'
+import BaseInput from '@/components/ui/BaseInput.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 import { usePanitia } from '@/composables/usePanitia.js'
 
 const router = useRouter()
-const { panitiaList, isLoading, error, totalPoints, completedCount, totalCount, openCount, loadPanitia, getPanitiaStatus } = usePanitia()
+const { panitiaList, isLoading, error, totalPoints, completedCount, totalCount, openCount, loadPanitia, getPanitiaStatus, revealChallenge } = usePanitia()
 
 const filter = ref('all')
+const showRevealModal = ref(false)
+const selectedPanitiaForReveal = ref(null)
+const revealCodeInput = ref('')
+const isRevealing = ref(false)
+const revealError = ref('')
 
 const filterTabs = [
   { key: 'all', label: 'Semua' },
@@ -65,8 +72,37 @@ function getStatus(panitia) {
 function handleTap(panitia) {
   const status = getPanitiaStatus(panitia)
   if (status === 'active') {
-    router.push('/unlock')
+    if (panitia.isRevealed === false) {
+      selectedPanitiaForReveal.value = panitia
+      revealCodeInput.value = ''
+      revealError.value = ''
+      showRevealModal.value = true
+    } else {
+      router.push('/unlock')
+    }
   }
+}
+
+async function submitReveal() {
+  if (!revealCodeInput.value || revealCodeInput.value.trim().length !== 6) {
+    revealError.value = 'Kode harus 6 karakter'
+    return
+  }
+  isRevealing.value = true
+  revealError.value = ''
+  try {
+    await revealChallenge(selectedPanitiaForReveal.value.id, revealCodeInput.value)
+    showRevealModal.value = false
+  } catch (e) {
+    revealError.value = e.message || 'Kode rahasia salah'
+  } finally {
+    isRevealing.value = false
+  }
+}
+
+function normalizeRevealCode(value) {
+  revealCodeInput.value = value.toUpperCase().replace(/[^A-Z0-9]/g, '').substring(0, 6)
+  revealError.value = ''
 }
 
 onMounted(() => {
@@ -145,7 +181,7 @@ onMounted(() => {
           <div class="flex-1 min-w-0">
             <div class="flex items-center gap-2 mb-1 flex-wrap">
               <h3 class="text-sm font-semibold" :class="getStatus(p).titleClass">
-                {{ p.name }}
+                {{ p.isRevealed === false && p.panitia?.length ? p.panitia.map(a => a.name).join(', ') : p.name }}
               </h3>
               <span
                 class="text-[10px] font-medium px-2 py-0.5 rounded-full"
@@ -154,8 +190,8 @@ onMounted(() => {
                 {{ getStatus(p).statusLabel }}
               </span>
             </div>
-            <p v-if="p.panitia?.length" class="text-[10px] text-text-muted mt-0.5 mb-1.5 leading-tight">
-              Penjaga: {{ p.panitia.map(a => a.name + (a.divisi ? ` (${a.divisi})` : '')).join(', ') }}
+            <p v-if="p.panitia?.length || p.isRevealed === false" class="text-[10px] text-text-muted mt-0.5 mb-1.5 leading-tight">
+              {{ p.isRevealed === false ? 'Tantangan Rahasia' : 'Penjaga: ' + p.panitia.map(a => a.name + (a.divisi ? ` (${a.divisi})` : '')).join(', ') }}
             </p>
 
             <div class="flex items-center gap-3">
@@ -175,7 +211,7 @@ onMounted(() => {
           <!-- Arrow for active -->
           <div v-if="getPanitiaStatus(p) === 'active'" class="shrink-0">
             <div class="w-8 h-8 rounded-full bg-brand/15 flex items-center justify-center">
-              <Unlock class="w-4 h-4 text-brand" />
+              <component :is="p.isRevealed === false ? Lock : Unlock" class="w-4 h-4 text-brand" />
             </div>
           </div>
         </div>
@@ -202,6 +238,53 @@ onMounted(() => {
     <!-- Loading state -->
     <div v-if="isLoading" class="space-y-3">
       <div v-for="i in 4" :key="i" class="h-16 rounded-2xl bg-white/5 animate-pulse"></div>
+    </div>
+    
+    <!-- Reveal Modal -->
+    <div
+      v-if="showRevealModal"
+      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-base-bg/90 backdrop-blur-sm animate-fade-in"
+    >
+      <GlassSurface level="2" accent="brand" class="w-full max-w-sm p-6 text-center animate-slide-up relative">
+        <button
+          @click="showRevealModal = false"
+          class="absolute top-4 right-4 p-2 rounded-full bg-white/5 text-text-muted hover:text-white transition-colors"
+          :disabled="isRevealing"
+        >
+          <X class="w-5 h-5" />
+        </button>
+
+        <div class="w-16 h-16 rounded-full bg-brand/15 flex items-center justify-center mx-auto mb-4">
+          <Lock class="w-8 h-8 text-brand" />
+        </div>
+
+        <h2 class="text-xl font-bold text-white mb-2">Buka Rahasia</h2>
+        <p class="text-sm text-text-secondary mb-6">
+          Minta Kode Pembuka dari panitia <strong class="text-brand">{{ selectedPanitiaForReveal?.name }}</strong> untuk melihat detail tantangan.
+        </p>
+
+        <BaseInput
+          v-model="revealCodeInput"
+          type="text"
+          label="Kode Pembuka (6 Karakter)"
+          placeholder="Contoh: AB12CD"
+          :error="revealError"
+          @update:modelValue="normalizeRevealCode"
+          @keyup.enter="submitReveal"
+          maxlength="6"
+          class="text-center font-mono text-xl tracking-widest mb-6 uppercase"
+          :disabled="isRevealing"
+        />
+
+        <BaseButton
+          variant="primary"
+          class="w-full"
+          :isLoading="isRevealing"
+          @click="submitReveal"
+        >
+          Buka Sekarang
+        </BaseButton>
+      </GlassSurface>
     </div>
   </div>
 </template>

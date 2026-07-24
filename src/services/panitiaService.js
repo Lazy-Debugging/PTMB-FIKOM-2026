@@ -48,6 +48,17 @@ export const panitiaService = {
     })
   },
 
+  async revealChallenge(challengeId, revealCode) {
+    if (IS_MOCK) {
+      await mockDelay(600)
+      return { success: true }
+    }
+    return apiRequest('/panitia/reveal', {
+      method: 'POST',
+      body: JSON.stringify({ challengeId, revealCode }),
+    })
+  },
+
   async getById(id) {
     if (IS_MOCK) {
       await mockDelay(200)

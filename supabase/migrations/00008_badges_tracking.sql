@@ -12,6 +12,7 @@ create table if not exists public.user_badges (
 create index if not exists idx_user_badges_user on public.user_badges(user_id);
 
 -- 2. Update verify_user to include badges array
+drop function if exists public.verify_user(text, text);
 create or replace function public.verify_user(p_nim text, p_access_code text)
 returns table (
   id uuid,
@@ -51,6 +52,7 @@ as $$
 $$;
 
 -- 3. Update get_user_by_id to include badges array
+drop function if exists public.get_user_by_id(uuid);
 create or replace function public.get_user_by_id(p_user_id uuid)
 returns table (
   id uuid,

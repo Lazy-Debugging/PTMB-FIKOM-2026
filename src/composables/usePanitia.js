@@ -52,6 +52,17 @@ export function usePanitia() {
     }
   }
 
+  async function revealChallenge(challengeId, revealCode) {
+    try {
+      const result = await store.revealChallenge(challengeId, revealCode)
+      toast.success(`Rahasia challenge berhasil dibuka!`)
+      return result
+    } catch (e) {
+      toast.error(e.message || 'Kode rahasia salah')
+      throw e
+    }
+  }
+
   return {
     panitiaList,
     isLoading,
@@ -66,6 +77,7 @@ export function usePanitia() {
     loadPanitia,
     verifyScan,
     verifyManualUnlock,
+    revealChallenge,
     getPanitiaStatus: store.getPanitiaStatus,
   }
 }
