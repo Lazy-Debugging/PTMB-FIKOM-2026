@@ -11,15 +11,15 @@ export const useChallengeStore = defineStore('challenge', () => {
   const isScanning = ref(false)
 
   const totalPoints = computed(() =>
-    panitiaList.value.filter((p) => p.scanned).reduce((sum, p) => sum + p.points, 0)
+    panitiaList.value.filter((p) => p.scanned || p.isUnlocked).reduce((sum, p) => sum + p.points, 0)
   )
 
   const completedCount = computed(() =>
-    panitiaList.value.filter((p) => p.scanned).length
+    panitiaList.value.filter((p) => p.scanned || p.isUnlocked).length
   )
 
   const openCount = computed(() =>
-    panitiaList.value.filter((p) => p.status === 'open' && !p.scanned).length
+    panitiaList.value.filter((p) => p.status === 'open' && !(p.scanned || p.isUnlocked)).length
   )
 
   const totalCount = computed(() => panitiaList.value.length)
@@ -43,12 +43,13 @@ export const useChallengeStore = defineStore('challenge', () => {
       const panitia = panitiaList.value.find((p) => p.id === result.panitia.id)
       if (panitia) {
         panitia.scanned = true
-        if (result.newBadges && result.newBadges.length > 0) {
-          const authStore = useAuthStore()
-          if (!authStore.user.badges) authStore.user.badges = []
-          authStore.user.badges.push(...result.newBadges)
-          authStore.triggerBadgeAnimation(result.newBadges)
-        }
+        panitia.isUnlocked = true
+      }
+      if (result.newBadges && result.newBadges.length > 0) {
+        const authStore = useAuthStore()
+        if (!authStore.user.badges) authStore.user.badges = []
+        authStore.user.badges.push(...result.newBadges)
+        authStore.triggerBadgeAnimation(result.newBadges)
       }
       return result
     } catch (e) {
@@ -65,12 +66,13 @@ export const useChallengeStore = defineStore('challenge', () => {
       const panitia = panitiaList.value.find((p) => p.id === result.panitia.id)
       if (panitia) {
         panitia.scanned = true
-        if (result.newBadges && result.newBadges.length > 0) {
-          const authStore = useAuthStore()
-          if (!authStore.user.badges) authStore.user.badges = []
-          authStore.user.badges.push(...result.newBadges)
-          authStore.triggerBadgeAnimation(result.newBadges)
-        }
+        panitia.isUnlocked = true
+      }
+      if (result.newBadges && result.newBadges.length > 0) {
+        const authStore = useAuthStore()
+        if (!authStore.user.badges) authStore.user.badges = []
+        authStore.user.badges.push(...result.newBadges)
+        authStore.triggerBadgeAnimation(result.newBadges)
       }
       return result
     } catch (e) {
@@ -81,7 +83,7 @@ export const useChallengeStore = defineStore('challenge', () => {
   }
 
   function getPanitiaStatus(panitia) {
-    if (panitia.scanned) return 'completed'
+    if (panitia.scanned || panitia.isUnlocked) return 'completed'
     if (panitia.status === 'open') return 'active'
     return 'locked'
   }
