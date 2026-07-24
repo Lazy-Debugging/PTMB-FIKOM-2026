@@ -228,6 +228,14 @@ const editingPanitiaId = ref(null)
 const showAddPanitiaAccount = ref(false)
 const newPanitiaAccount = ref({ nim: '', name: '', divisi: '', challengeIds: [], accessCode: '' })
 const panitiaAccounts = ref([])
+const selectedDivisiFilter = ref('')
+const filteredPanitiaAccounts = computed(() => {
+  if (!selectedDivisiFilter.value) return panitiaAccounts.value
+  return panitiaAccounts.value.filter(a => a.divisi === selectedDivisiFilter.value)
+})
+const coTrainerAccounts = computed(() => {
+  return panitiaAccounts.value.filter(a => a.divisi === 'Co-Trainer' || a.divisi === 'Co Trainer')
+})
 const showPanitiaImport = ref(false)
 const panitiaCsvText = ref('')
 const panitiaCsvPreview = ref([])
@@ -877,6 +885,13 @@ const logout = () => {
           </div>
         </div>
 
+        <div class="flex items-center gap-2 mb-1">
+          <select v-model="selectedDivisiFilter" class="h-8 w-full px-2 rounded-lg bg-base-dark border border-white/15 text-xs text-text-primary focus:border-brand focus:outline-none transition-all">
+            <option value="">Semua Divisi</option>
+            <option v-for="div in DIVISI_OPTIONS" :key="div" :value="div">{{ div }}</option>
+          </select>
+        </div>
+
         <GlassSurface v-if="showAddPanitiaAccount" level="2" class="p-4 space-y-3">
           <input
             v-model="newPanitiaAccount.nim"
@@ -971,7 +986,7 @@ const logout = () => {
           </div>
         </GlassSurface>
 
-        <GlassSurface v-for="account in panitiaAccounts" :key="account.id" level="1" class="p-3">
+        <GlassSurface v-for="account in filteredPanitiaAccounts" :key="account.id" level="1" class="p-3">
           <div class="flex items-start gap-3">
             <div class="w-9 h-9 rounded-xl bg-royal/10 flex items-center justify-center shrink-0">
               <Shield class="w-4 h-4 text-royal" />
@@ -1011,8 +1026,8 @@ const logout = () => {
             v-model="newGroupPanitiaId"
             class="w-full h-10 px-4 rounded-input bg-base-dark border border-white/15 text-sm text-text-primary focus:border-brand focus:outline-none transition-all"
           >
-            <option value="">(Opsional) Pilih Pendamping</option>
-            <option v-for="account in panitiaAccounts" :key="account.id" :value="account.id">
+            <option value="">(Opsional) Pilih Pendamping (Co-Trainer)</option>
+            <option v-for="account in coTrainerAccounts" :key="account.id" :value="account.id">
               {{ account.name }}
             </option>
           </select>
@@ -1044,7 +1059,7 @@ const logout = () => {
                   class="flex-1 min-w-[120px] h-9 px-3 rounded-input bg-base-dark border border-white/15 text-xs text-text-primary focus:border-brand focus:outline-none"
                 >
                   <option value="">Tanpa Pendamping</option>
-                  <option v-for="account in panitiaAccounts" :key="account.id" :value="account.id">
+                  <option v-for="account in coTrainerAccounts" :key="account.id" :value="account.id">
                     {{ account.name }}
                   </option>
                 </select>
@@ -1065,6 +1080,13 @@ const logout = () => {
               </template>
             </div>
             <div v-if="editingGroup !== g.id" class="flex gap-2">
+              <button
+                @click="activeTab = 'peserta'; participantSearch = g.name; loadParticipants()"
+                class="w-9 h-9 rounded-full glass-1 flex items-center justify-center transition-all hover:border-royal/40 active:scale-90"
+                title="Lihat anggota"
+              >
+                <Users class="w-4 h-4 text-royal" />
+              </button>
               <button
                 @click="startEditGroup(g)"
                 class="w-9 h-9 rounded-full glass-1 flex items-center justify-center transition-all hover:border-royal/40 active:scale-90"
