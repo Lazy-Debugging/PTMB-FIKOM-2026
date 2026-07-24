@@ -219,7 +219,7 @@ async function doImport() {
 }
 
 // === Panitia ===
-const DIVISI_OPTIONS = ['SC', 'Ketua Proker', 'Acara', 'Pemateri Kreatif', 'LO-Keamanan', 'Perkap', 'PDD', 'Co-Trainer', 'Sekretaris', 'Bendahara', 'Konsumsi dan Kesehatan'];
+const DIVISI_OPTIONS = ['Steering Commite', 'Ketua Acara', 'Seksi Acara', 'Pemateri Kreatif', 'Seksi Keamanan dan Liaison Officer', 'Seksi Perlengkapan', 'Publikasi dan Dokumentasi', 'Co-Trainer', 'Sekretaris', 'Bendahara', 'Seksi Konsumsi dan Kesehatan'];
 
 const showAddPanitia = ref(false)
 const newPanitia = ref({ name: '', points: 50, sessionDate: '', panitiaIds: [] })
