@@ -137,11 +137,16 @@ async function launchCamera() {
     const { Html5Qrcode } = await import('html5-qrcode')
     html5QrCode = new Html5Qrcode('qr-reader')
     await html5QrCode.start(
+      { facingMode: 'environment' },
       { 
-        facingMode: 'environment',
-        width: { min: 640, ideal: 1280 }
+        fps: 10, 
+        qrbox: getQrBox,
+        videoConstraints: {
+          facingMode: 'environment',
+          width: { min: 640, ideal: 1280 },
+          height: { min: 480, ideal: 720 }
+        }
       },
-      { fps: 10, qrbox: getQrBox },
       async (decodedText) => {
         await stopScanner()
         await handleComplete(decodedText)
