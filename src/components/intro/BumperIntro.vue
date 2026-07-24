@@ -123,9 +123,9 @@ onMounted(() => {
     </div>
 
     <!-- Tagline with letter reveal -->
-    <div class="text-center mb-3 px-6">
+    <div class="text-center mb-3 px-4 sm:px-6">
       <h1
-        class="text-[24px] font-bold tracking-[0.14em] flex items-center justify-center flex-wrap bg-clip-text text-transparent"
+        class="text-[19px] sm:text-[24px] font-bold tracking-[0.08em] sm:tracking-[0.14em] flex items-center justify-center flex-wrap bg-clip-text text-transparent max-w-[320px] sm:max-w-none mx-auto"
         style="background-image: linear-gradient(100deg, #FF6B5C, #FF9838 55%, #FFC83D); filter: drop-shadow(0 2px 12px rgba(255,107,92,0.3));"
       >
         <span
