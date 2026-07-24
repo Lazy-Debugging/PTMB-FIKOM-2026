@@ -7,6 +7,7 @@ import {
   Shield, BarChart3, StickyNote, CheckCircle2, UsersRound,
   Upload, Search, Edit3, X, QrCode, Download
 } from 'lucide-vue-next'
+import MultiSelectDropdown from '@/components/ui/MultiSelectDropdown.vue'
 import GlassSurface from '@/components/ui/GlassSurface.vue'
 import StatCard from '@/components/ui/StatCard.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
@@ -786,15 +787,11 @@ const logout = () => {
           />
           <div>
             <label class="block text-xs font-medium text-text-secondary mb-1.5">Tugaskan ke panitia</label>
-            <select
+            <MultiSelectDropdown
               v-model="newPanitia.panitiaIds"
-              multiple
-              class="w-full min-h-20 px-3 py-2 rounded-input bg-base-dark border border-white/15 text-sm text-text-primary focus:border-brand focus:outline-none transition-all"
-            >
-              <option v-for="account in panitiaAccounts" :key="account.id" :value="account.id">
-                {{ account.name }} · {{ account.nim }}
-              </option>
-            </select>
+              :options="panitiaAccounts.map(a => ({ value: a.id, label: `${a.name} · ${a.nim}` }))"
+              placeholder="Pilih panitia..."
+            />
             <p v-if="!panitiaAccounts.length" class="text-[10px] text-warning mt-1">Buat akun panitia terlebih dahulu agar challenge dapat ditugaskan.</p>
           </div>
           <div class="flex flex-wrap gap-3">
@@ -926,16 +923,11 @@ const logout = () => {
           />
           <div>
             <label class="block text-xs font-medium text-text-secondary mb-1.5">Challenge yang ditugaskan</label>
-            <select
+            <MultiSelectDropdown
               v-model="newPanitiaAccount.challengeIds"
-              multiple
-              class="w-full min-h-24 px-3 py-2 rounded-input bg-base-dark border border-white/15 text-sm text-text-primary focus:border-brand focus:outline-none transition-all"
-            >
-              <option v-for="challenge in challengeStore.panitiaList" :key="challenge.id" :value="challenge.id">
-                {{ challenge.name }}
-              </option>
-            </select>
-            <p class="text-[10px] text-text-muted mt-1">Tekan Ctrl sambil klik untuk memilih lebih dari satu challenge.</p>
+              :options="challengeStore.panitiaList.map(c => ({ value: c.id, label: c.name }))"
+              placeholder="Pilih challenge..."
+            />
           </div>
           <div class="flex gap-2">
             <BaseButton variant="primary" full-width @click="addPanitiaAccount">
