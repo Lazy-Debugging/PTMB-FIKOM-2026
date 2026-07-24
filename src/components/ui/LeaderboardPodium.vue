@@ -16,8 +16,21 @@ const rankConfig = {
   3: { icon: '🥉', color: 'from-orange-400 to-amber-600', shadow: 'shadow-[0_0_20px_rgba(251,146,60,0.20)]', height: 'h-20' }
 }
 
-const ordered = [props.topThree[1], props.topThree[0], props.topThree[2]].filter(Boolean)
-const positions = [2, 1, 3]
+const ordered = []
+const positions = []
+
+if (props.topThree[1]) {
+  ordered.push(props.topThree[1])
+  positions.push(2)
+}
+if (props.topThree[0]) {
+  ordered.push(props.topThree[0])
+  positions.push(1)
+}
+if (props.topThree[2]) {
+  ordered.push(props.topThree[2])
+  positions.push(3)
+}
 </script>
 
 <template>
