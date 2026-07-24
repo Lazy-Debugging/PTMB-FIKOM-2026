@@ -109,7 +109,7 @@ panitiaRoutes.get('/:id/qr', requireAuth, async (c) => {
 
   const { data: challenge, error } = await supabase
     .from('challenges')
-    .select('id, qr_secret, status')
+    .select('id, qr_secret, status, manual_code')
     .eq('id', id)
     .single()
 
@@ -119,6 +119,7 @@ panitiaRoutes.get('/:id/qr', requireAuth, async (c) => {
   const sig = await hmacSign(challenge.qr_secret, `${id}:${slot}`)
   return c.json({
     payload: `PTMB2026:${id}:${slot}:${sig}`,
+    manualCode: challenge.manual_code,
     expiresInSec: 60,
     status: challenge.status,
   })

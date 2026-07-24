@@ -22,6 +22,7 @@ const games = ref([])
 const myGroups = ref([])
 const selectedId = ref('')
 const qrPayload = ref('')
+const manualCode = ref('')
 const qrExpiresAt = ref(0)
 const now = ref(Date.now())
 const isLoading = ref(true)
@@ -74,6 +75,7 @@ async function refreshQr() {
   try {
     const data = await panitiaAccountService.getQr(selectedId.value)
     qrPayload.value = data.payload
+    manualCode.value = data.manualCode
     qrExpiresAt.value = Date.now() + (data.expiresInSec || 60) * 1000
     now.value = Date.now()
   } catch (e) {
@@ -85,12 +87,14 @@ async function refreshQr() {
 }
 
 async function copyPayload() {
-  if (!qrPayload.value) return
+  if (!manualCode.value) return
+  const textToCopy = manualCode.value
+  
   if (navigator.clipboard && window.isSecureContext) {
-    await navigator.clipboard.writeText(qrPayload.value)
+    await navigator.clipboard.writeText(textToCopy)
   } else {
     const textArea = document.createElement('textarea')
-    textArea.value = qrPayload.value
+    textArea.value = textToCopy
     textArea.style.position = 'fixed'
     textArea.style.left = '-999999px'
     textArea.style.top = '-999999px'
@@ -104,7 +108,7 @@ async function copyPayload() {
     }
     document.body.removeChild(textArea)
   }
-  toast.success('Payload QR disalin')
+  toast.success(`Kode: ${textToCopy} (Tersalin)`)
 }
 
 function leaveDashboard() {
@@ -300,14 +304,18 @@ onBeforeUnmount(() => {
         <div class="flex gap-2 mt-4">
           <BaseButton variant="secondary" size="sm" full-width @click="copyPayload">
             <Copy class="w-3.5 h-3.5" />
-            Salin kode
+            Salin Kode
           </BaseButton>
           <BaseButton variant="primary" size="sm" full-width @click="refreshQr">
             <RefreshCw class="w-3.5 h-3.5" />
             Perbarui QR
           </BaseButton>
         </div>
-        <p class="mt-3 break-all text-[9px] leading-relaxed text-text-muted font-mono">{{ qrPayload }}</p>
+        
+        <div v-if="manualCode" class="mt-4 p-3 rounded-xl bg-white/5 border border-white/10 flex flex-col items-center">
+          <p class="text-[10px] uppercase text-text-muted mb-1">KODE MANUAL</p>
+          <p class="text-2xl font-bold tracking-[0.2em] text-brand font-mono">{{ manualCode }}</p>
+        </div>
       </GlassSurface>
     </template>
   </div>
