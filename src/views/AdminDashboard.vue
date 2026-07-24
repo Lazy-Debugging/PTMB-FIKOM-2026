@@ -164,19 +164,30 @@ async function deleteParticipant(p) {
 }
 
 function parseCSV() {
-  const lines = csvText.value.trim().split('\n')
+  const lines = csvText.value.trim().split(/\r?\n/).filter(Boolean)
   if (lines.length < 2) {
     toast.error('CSV minimal header + 1 baris')
     return
   }
-  const header = lines[0].toLowerCase().trim()
-  if (!header.includes('nim') || !header.includes('nama')) {
+  const header = parseCsvLine(lines[0]).map((value) => value.toLowerCase())
+  const nimIndex = header.indexOf('nim')
+  const nameIndex = header.indexOf('nama') >= 0 ? header.indexOf('nama') : header.indexOf('name')
+  const groupIndex = header.indexOf('kelompok') >= 0 ? header.indexOf('kelompok') : header.indexOf('group')
+  const passwordIndex = header.indexOf('password') >= 0 ? header.indexOf('password') : header.indexOf('kode')
+  
+  if (nimIndex < 0 || nameIndex < 0) {
     toast.error('Header minimal berisi: nim,nama')
     return
   }
+  
   const rows = lines.slice(1).map(line => {
-    const parts = line.split(',').map(s => s.trim())
-    return { nim: parts[0], name: parts[1], groupName: parts[2] || '', accessCode: parts[3] || '' }
+    const parts = parseCsvLine(line)
+    return {
+      nim: parts[nimIndex] || '',
+      name: parts[nameIndex] || '',
+      groupName: groupIndex >= 0 ? parts[groupIndex] : '',
+      accessCode: passwordIndex >= 0 ? parts[passwordIndex] : ''
+    }
   }).filter(r => r.nim && r.name)
 
   csvPreview.value = rows.map(r => {
@@ -210,10 +221,12 @@ async function doImport() {
 // === Panitia ===
 const DIVISI_OPTIONS = ['SC', 'Ketua Proker', 'Acara', 'Pemateri Kreatif', 'LO-Keamanan', 'Perkap', 'PDD', 'Co-Trainer', 'Sekretaris', 'Bendahara', 'Konsumsi dan Kesehatan'];
 
-const newPanitia = ref({ name: '', points: 50, sessionDate: '', panitiaIds: [] })
 const showAddPanitia = ref(false)
-const newPanitiaAccount = ref({ nim: '', name: '', divisi: '', challengeIds: [], accessCode: '' })
+const newPanitia = ref({ name: '', points: 50, sessionDate: '', panitiaIds: [] })
+const editingPanitiaId = ref(null)
+
 const showAddPanitiaAccount = ref(false)
+const newPanitiaAccount = ref({ nim: '', name: '', divisi: '', challengeIds: [], accessCode: '' })
 const panitiaAccounts = ref([])
 const showPanitiaImport = ref(false)
 const panitiaCsvText = ref('')
@@ -236,19 +249,46 @@ const addPanitia = async () => {
   if (!newPanitia.value.name.trim()) return
   try {
     const { panitiaService } = await import('@/services/panitiaService.js')
-    const created = await panitiaService.create({
-      ...newPanitia.value,
-      status: 'closed',
-      icon: 'Target',
-      color: '#FF6B5C',
-    })
-    challengeStore.panitiaList.push(created)
+    
+    if (editingPanitiaId.value) {
+      const updated = await panitiaService.update(editingPanitiaId.value, {
+        name: newPanitia.value.name,
+        points: newPanitia.value.points,
+        sessionDay: newPanitia.value.sessionDate ? parseInt(newPanitia.value.sessionDate) : undefined,
+      })
+      const index = challengeStore.panitiaList.findIndex(p => p.id === editingPanitiaId.value)
+      if (index !== -1) {
+        challengeStore.panitiaList[index] = { ...challengeStore.panitiaList[index], ...updated }
+      }
+      toast.success('Challenge diperbarui')
+    } else {
+      const created = await panitiaService.create({
+        ...newPanitia.value,
+        status: 'closed',
+        icon: 'Target',
+        color: '#FF6B5C',
+      })
+      challengeStore.panitiaList.push(created)
+      toast.success('Challenge ditambahkan')
+    }
+    
     newPanitia.value = { name: '', points: 50, sessionDate: '', panitiaIds: [] }
+    editingPanitiaId.value = null
     showAddPanitia.value = false
-    toast.success('Panitia ditambahkan')
   } catch (e) {
-    toast.error('Gagal menambah panitia')
+    toast.error('Gagal menyimpan challenge')
   }
+}
+
+const editPanitia = (p) => {
+  editingPanitiaId.value = p.id
+  newPanitia.value = {
+    name: p.name,
+    points: p.points,
+    sessionDate: p.sessionDay,
+    panitiaIds: (p.panitia || []).map(user => user.id)
+  }
+  showAddPanitia.value = true
 }
 
 const deletePanitia = async (id) => {
@@ -294,7 +334,7 @@ async function addPanitiaAccount() {
   }
 }
 
-function parsePanitiaCsvLine(line) {
+function parseCsvLine(line) {
   const values = []
   let value = ''
   let quoted = false
@@ -322,19 +362,19 @@ function parsePanitiaCSV() {
     toast.error('CSV akun panitia minimal header + 1 baris')
     return
   }
-  const header = parsePanitiaCsvLine(lines[0]).map((value) => value.toLowerCase())
+  const header = parseCsvLine(lines[0]).map((value) => value.toLowerCase())
   const nimIndex = header.indexOf('nim')
   const nameIndex = header.indexOf('nama') >= 0 ? header.indexOf('nama') : header.indexOf('name')
   const divisiIndex = header.indexOf('divisi')
   const challengeIndex = header.indexOf('challenge') >= 0 ? header.indexOf('challenge') : header.indexOf('game')
   const passwordIndex = header.indexOf('password') >= 0 ? header.indexOf('password') : header.indexOf('kode')
-  if (nimIndex < 0 || nameIndex < 0 || challengeIndex < 0) {
-    toast.error('Header harus berisi minimal: nim,nama,challenge')
+  if (nimIndex < 0 || nameIndex < 0) {
+    toast.error('Header harus berisi minimal: nim,nama')
     return
   }
 
   panitiaCsvPreview.value = lines.slice(1).map((line) => {
-    const parts = parsePanitiaCsvLine(line)
+    const parts = parseCsvLine(line)
     const challengeNames = (parts[challengeIndex] || '').split(/[;|]/).map((value) => value.trim()).filter(Boolean)
     const challengeIds = challengeNames.map((name) => {
       const challenge = challengeStore.panitiaList.find((item) => item.id === name || item.name.toLowerCase() === name.toLowerCase())
@@ -361,7 +401,7 @@ async function handlePanitiaFile(event) {
 }
 
 async function importPanitiaAccounts() {
-  const rows = panitiaCsvPreview.value.filter((row) => !row.missingChallenges.length && row.challengeIds.length)
+  const rows = panitiaCsvPreview.value.filter((row) => row.nim && row.name)
   if (!rows.length) {
     toast.error('Tidak ada baris akun panitia yang valid')
     return
@@ -455,7 +495,6 @@ const downloadWallGif = async () => {
     })
     if (!response.ok) throw new Error('Gagal memuat pesan')
     const msgs = await response.json()
-    // Ambil maksimal 30 pesan terbaru untuk performa
     wallMessagesForGif.value = msgs.slice(-30).reverse()
 
     await nextTick()
@@ -465,7 +504,6 @@ const downloadWallGif = async () => {
     
     exporter.startRenderMode()
     await nextTick()
-    // Beri waktu sejenak agar background terender
     await new Promise(r => setTimeout(r, 500))
 
     const gif = new GIF({
@@ -485,7 +523,6 @@ const downloadWallGif = async () => {
     for (let i = 0; i < totalSlides; i++) {
       exporter.setSlide(i)
       await nextTick()
-      // Tunggu DOM update dan gaya di-apply
       await new Promise(r => setTimeout(r, 100))
       
       const canvas = await html2canvas(exporter.renderEl, {
@@ -545,7 +582,6 @@ const addQnASession = async () => {
     newQnA.value = { title: '', speaker: '', time: '' }
     showAddQnA.value = false
   } catch (e) {
-    // Error handled in useQnA
   }
 }
 
@@ -554,7 +590,6 @@ const handleDeleteQnA = async (s) => {
   try {
     await deleteSession(s.id)
   } catch (e) {
-    // Error handled
   }
 }
 
@@ -594,7 +629,6 @@ const logout = () => {
 
 <template>
   <div class="min-h-dvh flex flex-col animate-slide-up">
-    <!-- Top bar -->
     <div class="px-5 pt-5 pb-3 shrink-0 flex items-center justify-between z-10">
       <div class="flex items-center gap-2">
         <Shield class="w-5 h-5 text-pink" />
@@ -609,7 +643,6 @@ const logout = () => {
       </button>
     </div>
 
-    <!-- Tabs -->
     <GlassSurface level="1" class="mx-5 mb-4 p-1.5 flex gap-1 overflow-x-auto scrollbar-hide">
       <button
         v-for="tab in tabs"
@@ -625,9 +658,7 @@ const logout = () => {
       </button>
     </GlassSurface>
 
-    <!-- Content -->
     <div class="flex-1 overflow-y-auto px-5 pb-24 pt-2">
-      <!-- Overview -->
       <div v-if="activeTab === 'overview'" class="space-y-4">
         <div class="grid grid-cols-2 gap-3">
           <StatCard :value="stats.totalParticipants" label="Peserta" :icon="Users" accent="royal" />
@@ -723,7 +754,7 @@ const logout = () => {
           <BaseButton
             variant="primary"
             size="sm"
-            @click="showAddPanitia = !showAddPanitia"
+            @click="() => { editingPanitiaId = null; newPanitia = { name: '', points: 50, sessionDate: '', panitiaIds: [] }; showAddPanitia = !showAddPanitia }"
           >
             <Plus class="w-3.5 h-3.5" />
             Tambah
@@ -896,8 +927,9 @@ const logout = () => {
             <Upload class="w-4 h-4 text-royal" />
             <h3 class="text-sm font-semibold text-text-primary">Import CSV Akun Panitia</h3>
           </div>
-          <p class="text-xs text-text-muted">Format: <code class="text-brand">nim,nama,divisi,challenge,password</code> (divisi, challenge, & password opsional). Pisahkan beberapa challenge dengan <code class="text-brand">;</code>.</p>
-          <input
+          <p class="text-xs text-text-muted mb-4">
+          Format: <code class="bg-white/10 px-1 rounded text-brand">nim,nama,divisi,challenge,password</code>. Pisahkan beberapa challenge dengan <code class="bg-white/10 px-1 rounded text-brand">;</code>.
+        </p>  <input
             type="file"
             accept=".csv,text/csv"
             class="block w-full text-xs text-text-secondary file:mr-3 file:rounded-lg file:border-0 file:bg-brand/15 file:px-3 file:py-2 file:text-xs file:font-medium file:text-brand"
@@ -1108,7 +1140,7 @@ const logout = () => {
           <div class="flex gap-2">
             <BaseButton variant="primary" full-width @click="addParticipant">
               <Save class="w-4 h-4 inline mr-1" />
-              SimpanUnlLtelwrning
+              Simpan
             </BaseButton>
             <BaseButton variant="secondary" @click="showAddParticipant = false">Batal</BaseButton>
           </div>
@@ -1119,7 +1151,9 @@ const logout = () => {
             <Upload class="w-4 h-4 text-royal" />
             <h3 class="text-sm font-semibold text-text-primary">Import CSV</h3>
           </div>
-          <p class="text-xs text-text-muted">Format: <code class="text-brand">nim,nama,kelompok,password</code> (password & kelompok opsional)</p>
+          <p class="text-xs text-text-muted mb-4">
+          Format: <code class="bg-white/10 px-1 rounded text-brand">nim,nama,kelompok,password</code>. Pisahkan dengan koma.
+        </p>
           <textarea
             v-model="csvText"
             rows="5"
