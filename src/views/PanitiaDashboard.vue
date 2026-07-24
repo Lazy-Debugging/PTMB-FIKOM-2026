@@ -86,7 +86,24 @@ async function refreshQr() {
 
 async function copyPayload() {
   if (!qrPayload.value) return
-  await navigator.clipboard?.writeText(qrPayload.value)
+  if (navigator.clipboard && window.isSecureContext) {
+    await navigator.clipboard.writeText(qrPayload.value)
+  } else {
+    const textArea = document.createElement('textarea')
+    textArea.value = qrPayload.value
+    textArea.style.position = 'fixed'
+    textArea.style.left = '-999999px'
+    textArea.style.top = '-999999px'
+    document.body.appendChild(textArea)
+    textArea.focus()
+    textArea.select()
+    try {
+      document.execCommand('copy')
+    } catch (err) {
+      console.error('Fallback: Oops, unable to copy', err)
+    }
+    document.body.removeChild(textArea)
+  }
   toast.success('Payload QR disalin')
 }
 
