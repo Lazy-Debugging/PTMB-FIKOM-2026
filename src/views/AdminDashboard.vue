@@ -219,11 +219,17 @@ async function doImport() {
   }
 }
 
+const challengeDayFilter = ref('')
+const filteredChallenges = computed(() => {
+  if (!challengeDayFilter.value) return challengeStore.panitiaList
+  return challengeStore.panitiaList.filter(c => c.sessionDay == challengeDayFilter.value)
+})
+
 // === Panitia ===
 const DIVISI_OPTIONS = ['Steering Commite', 'Ketua Acara', 'Seksi Acara', 'Pemateri Kreatif', 'Seksi Keamanan dan Liaison Officer', 'Seksi Perlengkapan', 'Publikasi dan Dokumentasi', 'Co-Trainer', 'Sekretaris', 'Bendahara', 'Seksi Konsumsi dan Kesehatan'];
 
 const showAddPanitia = ref(false)
-const newPanitia = ref({ name: '', points: 50, sessionDate: '', panitiaIds: [] })
+const newPanitia = ref({ name: '', points: 50, sessionDay: '', panitiaIds: [] })
 const editingPanitiaId = ref(null)
 
 const showAddPanitiaAccount = ref(false)
@@ -263,7 +269,7 @@ const addPanitia = async () => {
       const updated = await panitiaService.update(editingPanitiaId.value, {
         name: newPanitia.value.name,
         points: newPanitia.value.points,
-        sessionDay: newPanitia.value.sessionDate ? parseInt(newPanitia.value.sessionDate) : undefined,
+        sessionDay: newPanitia.value.sessionDay ? parseInt(newPanitia.value.sessionDay) : undefined,
       })
       const index = challengeStore.panitiaList.findIndex(p => p.id === editingPanitiaId.value)
       if (index !== -1) {
@@ -273,6 +279,7 @@ const addPanitia = async () => {
     } else {
       const created = await panitiaService.create({
         ...newPanitia.value,
+        sessionDay: newPanitia.value.sessionDay ? parseInt(newPanitia.value.sessionDay) : undefined,
         status: 'closed',
         icon: 'Target',
         color: '#FF6B5C',
@@ -281,7 +288,7 @@ const addPanitia = async () => {
       toast.success('Challenge ditambahkan')
     }
     
-    newPanitia.value = { name: '', points: 50, sessionDate: '', panitiaIds: [] }
+    newPanitia.value = { name: '', points: 50, sessionDay: '', panitiaIds: [] }
     editingPanitiaId.value = null
     showAddPanitia.value = false
   } catch (e) {
@@ -765,14 +772,22 @@ const logout = () => {
         <GifExporter ref="gifExporterRef" :messages="wallMessagesForGif" />
       </div>
 
-      <!-- Panitia -->
+      <!-- Panitia / Challenges -->
       <div v-if="activeTab === 'challenges'" class="space-y-4">
         <div class="flex items-center justify-between">
-          <h2 class="text-sm font-semibold text-text-primary">Daftar Challenges</h2>
+          <div class="flex items-center gap-3">
+            <h2 class="text-sm font-semibold text-text-primary">Daftar Challenges</h2>
+            <select v-model="challengeDayFilter" class="h-8 px-2 rounded-lg bg-base-dark border border-white/15 text-xs text-text-primary focus:border-brand focus:outline-none transition-all">
+              <option value="">Semua Hari</option>
+              <option :value="1">Hari 1</option>
+              <option :value="2">Hari 2</option>
+              <option :value="3">Hari 3</option>
+            </select>
+          </div>
           <BaseButton
             variant="primary"
             size="sm"
-            @click="() => { editingPanitiaId = null; newPanitia = { name: '', points: 50, sessionDate: '', panitiaIds: [] }; showAddPanitia = !showAddPanitia }"
+            @click="() => { editingPanitiaId = null; newPanitia = { name: '', points: 50, sessionDay: '', panitiaIds: [] }; showAddPanitia = !showAddPanitia }"
           >
             <Plus class="w-3.5 h-3.5" />
             Tambah
@@ -804,12 +819,16 @@ const logout = () => {
               placeholder="Poin"
               class="w-20 h-10 px-3 rounded-input bg-base-dark border border-white/15 text-sm text-text-primary placeholder-text-muted focus:border-brand focus:outline-none transition-all shrink-0"
             />
-            <input
-              v-model="newPanitia.sessionDate"
-              type="date"
+            <select
+              v-model="newPanitia.sessionDay"
               class="min-w-[130px] flex-1 h-10 px-3 rounded-input bg-base-dark border border-white/15 text-sm text-text-primary focus:border-brand focus:outline-none transition-all"
-              title="Tanggal Terbuka"
-            />
+              title="Hari Pelaksanaan"
+            >
+              <option value="">Pilih Hari</option>
+              <option :value="1">Hari 1</option>
+              <option :value="2">Hari 2</option>
+              <option :value="3">Hari 3</option>
+            </select>
             <div class="flex gap-2 flex-1">
               <BaseButton variant="primary" full-width @click="addPanitia">
                 <Save class="w-4 h-4 inline mr-1" />
@@ -821,7 +840,7 @@ const logout = () => {
         </GlassSurface>
 
         <GlassSurface
-          v-for="p in challengeStore.panitiaList"
+          v-for="p in filteredChallenges"
           :key="p.id"
           level="1"
           class="p-4"
@@ -840,7 +859,7 @@ const logout = () => {
               <p v-if="p.location" class="text-xs text-text-muted">{{ p.location }}</p>
               <div class="flex items-center gap-3 mt-2">
                 <span class="text-xs text-text-muted">{{ p.points }} pts</span>
-                <span v-if="p.sessionDate" class="text-xs text-text-muted font-medium bg-white/5 px-2 py-0.5 rounded-full">{{ p.sessionDate }}</span>
+                <span v-if="p.sessionDay" class="text-xs text-text-muted font-medium bg-white/5 px-2 py-0.5 rounded-full">Hari {{ p.sessionDay }}</span>
               </div>
               <p v-if="getChallengePanitiaNames(p)" class="text-[10px] text-royal mt-2 truncate">
                 Panitia: {{ getChallengePanitiaNames(p) }}
