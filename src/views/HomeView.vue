@@ -1,4 +1,4 @@
-﻿<script setup>
+<script setup>
 import { computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { Trophy, Zap, Target, Lock, Unlock, CheckCircle2, MapPin, LogOut } from 'lucide-vue-next'
@@ -52,7 +52,10 @@ onMounted(() => {
         </div>
         <div class="flex-1 min-w-0">
           <h1 class="text-lg font-semibold text-text-primary truncate">Halo, {{ userName }}! 👋</h1>
-          <p v-if="!userBadges.length" class="text-sm text-text-secondary mt-0.5">Semangat PTMB-nya!</p>
+          <p v-if="authStore.user?.groupName" class="text-xs text-brand font-medium mt-0.5 truncate">
+            {{ authStore.user.groupName }} <span v-if="authStore.user?.coTrainerName" class="text-text-secondary">• CT: {{ authStore.user.coTrainerName }}</span>
+          </p>
+          <p v-else-if="!userBadges.length" class="text-sm text-text-secondary mt-0.5">Semangat PTMB-nya!</p>
           <div v-else class="flex gap-1.5 mt-2 flex-wrap">
             <BadgeIcon
               v-for="badgeId in userBadges"

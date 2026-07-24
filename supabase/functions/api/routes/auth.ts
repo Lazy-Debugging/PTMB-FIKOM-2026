@@ -43,7 +43,10 @@ authRoutes.post('/login', async (c) => {
       nim: user.nim,
       role: user.role,
       divisi: user.divisi,
+      groupName: user.group_name,
+      coTrainerName: user.co_trainer_name,
       totalPoints: Number(user.total_points),
+      badges: user.badges || [],
     },
   })
 })
@@ -102,7 +105,10 @@ authRoutes.get('/me', requireAuth, async (c) => {
       nim: user.nim,
       role: user.role,
       divisi: user.divisi,
+      groupName: user.group_name,
+      coTrainerName: user.co_trainer_name,
       totalPoints: Number(user.total_points),
+      badges: user.badges || [],
     },
   })
 })
