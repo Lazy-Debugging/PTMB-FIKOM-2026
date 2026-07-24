@@ -8,7 +8,7 @@ export const leaderboardRoutes = new Hono()
 leaderboardRoutes.get('/', requireAuth, async (c) => {
   const { data, error } = await supabase
     .from('leaderboard')
-    .select('id, name, nim, group_id, points')
+    .select('id, name, nim, group_id, points, badges')
 
   if (error) {
     return c.json({ message: 'Gagal mengambil leaderboard' }, 500)
@@ -35,6 +35,7 @@ leaderboardRoutes.get('/', requireAuth, async (c) => {
       groupId: row.group_id,
       groupName: row.group_id ? groupNames[row.group_id] || null : null,
       points: Number(row.points),
+      badges: row.badges || [],
     }))
   )
 })
@@ -84,7 +85,7 @@ leaderboardRoutes.get('/groups/:id', requireAuth, async (c) => {
   // Get members with individual points
   const { data: members, error: membersError } = await supabase
     .from('leaderboard')
-    .select('id, name, nim, points')
+    .select('id, name, nim, points, badges')
     .eq('group_id', id)
     .order('points', { ascending: false })
 
@@ -102,6 +103,7 @@ leaderboardRoutes.get('/groups/:id', requireAuth, async (c) => {
       name: m.name,
       nim: m.nim,
       points: Number(m.points),
+      badges: m.badges || [],
     })),
   })
 })

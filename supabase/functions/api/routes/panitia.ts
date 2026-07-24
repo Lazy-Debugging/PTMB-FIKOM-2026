@@ -197,10 +197,17 @@ panitiaRoutes.post('/scan', requireParticipantOrAdmin, async (c) => {
   const { data: totalData } = await supabase.rpc('get_user_by_id', { p_user_id: user.sub })
   const totalPoints = totalData?.[0]?.total_points || 0
 
+  // Evaluasi badge
+  const { data: newBadges } = await supabase.rpc('evaluate_badges', {
+    p_user_id: user.sub,
+    p_challenge_id: challengeId,
+  })
+
   return c.json({
     success: true,
     panitia: { id: challenge.id, name: challenge.name, points: challenge.points },
     totalPoints,
+    newBadges: newBadges || [],
   })
 })
 
@@ -281,10 +288,17 @@ panitiaRoutes.post('/unlock-manual', requireParticipantOrAdmin, async (c) => {
   const { data: totalData } = await supabase.rpc('get_user_by_id', { p_user_id: user.sub })
   const totalPoints = totalData?.[0]?.total_points || 0
 
+  // Evaluasi badge
+  const { data: newBadges } = await supabase.rpc('evaluate_badges', {
+    p_user_id: user.sub,
+    p_challenge_id: challengeId,
+  })
+
   return c.json({
     success: true,
     panitia: { id: challenge.id, name: challenge.name, points: challenge.points },
     totalPoints,
+    newBadges: newBadges || [],
   })
 })
 

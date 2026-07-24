@@ -8,6 +8,7 @@ export const useAuthStore = defineStore('auth', () => {
   const token = ref(getToken())
   const isLoading = ref(false)
   const error = ref(null)
+  const newBadgesQueue = ref([])
 
   const isLoggedIn = computed(() => !!token.value && !!user.value)
   const isAdmin = computed(() => user.value?.role === 'admin')
@@ -69,9 +70,20 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.removeItem('ptmb_has_seen_bumper')
   }
 
+  function triggerBadgeAnimation(badgeIds) {
+    if (badgeIds && badgeIds.length) {
+      newBadgesQueue.value.push(...badgeIds)
+    }
+  }
+
+  function shiftBadgeAnimation() {
+    return newBadgesQueue.value.shift()
+  }
+
   return {
-    user, token, isLoading, error,
+    user, token, isLoading, error, newBadgesQueue,
     isLoggedIn, isAdmin, isPanitia,
     login, adminLogin, restoreSession, logout,
+    triggerBadgeAnimation, shiftBadgeAnimation,
   }
 })

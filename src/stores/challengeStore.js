@@ -43,7 +43,12 @@ export const useChallengeStore = defineStore('challenge', () => {
       const panitia = panitiaList.value.find((p) => p.id === result.panitia.id)
       if (panitia) {
         panitia.scanned = true
-        checkBadges()
+        if (result.newBadges && result.newBadges.length > 0) {
+          const authStore = useAuthStore()
+          if (!authStore.user.badges) authStore.user.badges = []
+          authStore.user.badges.push(...result.newBadges)
+          authStore.triggerBadgeAnimation(result.newBadges)
+        }
       }
       return result
     } catch (e) {
@@ -60,7 +65,12 @@ export const useChallengeStore = defineStore('challenge', () => {
       const panitia = panitiaList.value.find((p) => p.id === result.panitia.id)
       if (panitia) {
         panitia.scanned = true
-        checkBadges()
+        if (result.newBadges && result.newBadges.length > 0) {
+          const authStore = useAuthStore()
+          if (!authStore.user.badges) authStore.user.badges = []
+          authStore.user.badges.push(...result.newBadges)
+          authStore.triggerBadgeAnimation(result.newBadges)
+        }
       }
       return result
     } catch (e) {
@@ -76,37 +86,10 @@ export const useChallengeStore = defineStore('challenge', () => {
     return 'locked'
   }
 
-  function checkBadges() {
-    const authStore = useAuthStore()
-    const toast = useToast()
-    if (!authStore.user) return
 
-    if (!authStore.user.badges) {
-      authStore.user.badges = []
-    }
-
-    // Mock logic for "Speed Demon"
-    if (!authStore.user.badges.includes('speed_demon') && Math.random() > 0.5) {
-      authStore.user.badges.push('speed_demon')
-      toast.success('🎉 Selamat! Kamu mendapat Badge: Speed Demon!')
-    }
-
-    // Mock logic for "First Blood"
-    if (!authStore.user.badges.includes('first_blood') && Math.random() > 0.8) {
-      authStore.user.badges.push('first_blood')
-      toast.success('🎯 First Blood! Kamu yang pertama di challenge ini!')
-    }
-
-    // Mock logic for "Completionist"
-    if (!authStore.user.badges.includes('completionist') && completedCount.value === totalCount.value) {
-      authStore.user.badges.push('completionist')
-      toast.success('🏆 Completionist! Semua challenge selesai!')
-    }
-  }
 
   return {
     panitiaList, isLoading, error, isScanning,
     totalPoints, completedCount, openCount, totalCount,
     fetchPanitia, scanQR, unlockManual, getPanitiaStatus,
-  }
 })

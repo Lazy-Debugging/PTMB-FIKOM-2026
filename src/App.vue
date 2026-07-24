@@ -5,6 +5,7 @@ import AppLayout from './components/layout/AppLayout.vue'
 import Toast from './components/ui/Toast.vue'
 import IosInstallPrompt from './components/ui/IosInstallPrompt.vue'
 import ReloadPrompt from './components/ui/ReloadPrompt.vue'
+import BadgeUnlockAnimation from './components/ui/BadgeUnlockAnimation.vue'
 import { useAuthStore } from './stores/authStore.js'
 
 const route = useRoute()
@@ -28,5 +29,6 @@ onMounted(async () => {
   </AppLayout>
   <IosInstallPrompt />
   <ReloadPrompt />
+  <BadgeUnlockAnimation />
   <Toast />
 </template>
