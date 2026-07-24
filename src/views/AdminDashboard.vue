@@ -270,6 +270,7 @@ const addPanitia = async () => {
         name: newPanitia.value.name,
         points: newPanitia.value.points,
         sessionDay: newPanitia.value.sessionDay ? parseInt(newPanitia.value.sessionDay) : undefined,
+        panitiaIds: newPanitia.value.panitiaIds,
       })
       const index = challengeStore.panitiaList.findIndex(p => p.id === editingPanitiaId.value)
       if (index !== -1) {
@@ -301,8 +302,8 @@ const editPanitia = (p) => {
   newPanitia.value = {
     name: p.name,
     points: p.points,
-    sessionDate: p.sessionDay,
-    panitiaIds: (p.panitia || []).map(user => user.id)
+    sessionDay: p.sessionDay || '',
+    panitiaIds: (p.panitiaIds || (p.panitia || []).map(u => typeof u === 'string' ? u : u.id)) || []
   }
   showAddPanitia.value = true
 }
@@ -879,6 +880,13 @@ const logout = () => {
                 title="Tampilkan QR"
               >
                 <QrCode class="w-4 h-4 text-brand" />
+              </button>
+              <button
+                @click="editPanitia(p)"
+                class="w-9 h-9 rounded-full glass-1 flex items-center justify-center transition-all hover:border-brand/40 active:scale-90"
+                title="Edit challenge"
+              >
+                <Edit3 class="w-4 h-4 text-brand" />
               </button>
               <button
                 @click="deletePanitia(p.id)"

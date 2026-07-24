@@ -544,15 +544,51 @@ panitiaAdminRoutes.patch('/:id', requireAdmin, async (c) => {
     update.points = body.points
   }
 
-  if (Object.keys(update).length === 0) {
+  let panitiaIds: string[] | undefined = undefined;
+  if (body.panitiaIds !== undefined) {
+    panitiaIds = [...new Set((body.panitiaIds || []).map((pid: string) => pid.trim()).filter(Boolean))]
+    if (panitiaIds.length) {
+      const { data: panitiaUsers, error: panitiaError } = await supabase
+        .from('users')
+        .select('id')
+        .eq('role', 'panitia')
+        .in('id', panitiaIds)
+
+      if (panitiaError || (panitiaUsers || []).length !== panitiaIds.length) {
+        return c.json({ message: 'Akun panitia tidak valid' }, 400)
+      }
+    }
+  }
+
+  if (Object.keys(update).length === 0 && panitiaIds === undefined) {
     return c.json({ message: 'Tidak ada field yang diupdate' }, 400)
+  }
+
+  if (Object.keys(update).length > 0) {
+    const { error: updateError } = await supabase
+      .from('challenges')
+      .update(update)
+      .eq('id', id)
+      
+    if (updateError) return c.json({ message: 'Challenge tidak ditemukan atau gagal update' }, 404)
+  }
+
+  if (panitiaIds !== undefined) {
+    await supabase.from('panitia_challenge_assignments').delete().eq('challenge_id', id)
+    
+    if (panitiaIds.length > 0) {
+      const { error: assignmentError } = await supabase
+        .from('panitia_challenge_assignments')
+        .insert(panitiaIds.map((userId) => ({ user_id: userId, challenge_id: id })))
+        
+      if (assignmentError) return c.json({ message: 'Gagal mengaitkan panitia ke challenge' }, 500)
+    }
   }
 
   const { data, error } = await supabase
     .from('challenges')
-    .update(update)
+    .select('id, name, location, points, session_day, status, icon, color, manual_code, reveal_code, created_at')
     .eq('id', id)
-    .select('id, name, location, points, session_day, status, icon, color, manual_code, created_at')
     .single()
 
   if (error || !data) return c.json({ message: 'Challenge tidak ditemukan atau gagal update' }, 404)
@@ -560,7 +596,8 @@ panitiaAdminRoutes.patch('/:id', requireAdmin, async (c) => {
   return c.json({
     id: data.id, name: data.name, location: data.location,
     points: data.points, sessionDay: data.session_day, status: data.status,
-    icon: data.icon, color: data.color, manualCode: data.manual_code,
+    icon: data.icon, color: data.color, manualCode: data.manual_code, revealCode: data.reveal_code,
+    panitiaIds: panitiaIds,
     createdAt: data.created_at,
   })
 })
