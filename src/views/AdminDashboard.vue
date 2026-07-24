@@ -719,6 +719,15 @@ const logout = () => {
             </button>
           </div>
           
+          <div class="mt-4 pt-4 border-t border-white/5">
+            <button
+              @click="authStore.triggerBadgeAnimation(['king_of_the_hill', 'speed_demon'])"
+              class="w-full py-3 px-4 bg-purple-500/20 text-purple-400 font-bold rounded-xl hover:bg-purple-500/30 transition-colors"
+            >
+              Test Animasi Badge
+            </button>
+          </div>
+          
           <div class="flex gap-2 mt-3">
             <BaseButton 
               variant="secondary" 

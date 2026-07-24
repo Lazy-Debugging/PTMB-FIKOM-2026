@@ -312,9 +312,24 @@ onBeforeUnmount(() => {
           </BaseButton>
         </div>
         
-        <div v-if="manualCode" class="mt-4 p-3 rounded-xl bg-white/5 border border-white/10 flex flex-col items-center">
-          <p class="text-[10px] uppercase text-text-muted mb-1">KODE MANUAL</p>
-          <p class="text-2xl font-bold tracking-[0.2em] text-brand font-mono">{{ manualCode }}</p>
+        <div v-if="manualCode" class="mt-4 p-4 rounded-xl bg-base-dark border border-base-border text-center">
+          <p class="text-sm text-text-secondary mb-1">Kode Manual Akses:</p>
+          <p class="text-3xl font-mono font-bold tracking-widest text-brand mb-3">{{ manualCode }}</p>
+          <BaseButton 
+            variant="secondary" 
+            class="w-full justify-center gap-2"
+            @click="copyCode"
+          >
+            <Copy class="w-4 h-4" />
+            Salin Kode
+          </BaseButton>
+
+          <button
+            @click="useAuthStore().triggerBadgeAnimation(['king_of_the_hill', 'speed_demon'])"
+            class="mt-4 w-full py-2 px-4 bg-purple-500/20 text-purple-400 text-sm font-bold rounded-xl hover:bg-purple-500/30 transition-colors"
+          >
+            Test Animasi Badge
+          </button>
         </div>
       </GlassSurface>
     </template>
