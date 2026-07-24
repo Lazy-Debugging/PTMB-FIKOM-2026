@@ -84,8 +84,8 @@ onUnmounted(() => {
 <template>
   <Teleport to="body">
     <div 
-      class="fixed inset-0 z-[100] pointer-events-none flex items-end justify-center pb-20 sm:pb-32 overflow-hidden transition-opacity duration-300"
-      :class="isVisible ? 'opacity-100' : 'opacity-0'"
+      class="fixed inset-0 z-[100] pointer-events-none flex items-center justify-center overflow-hidden transition-opacity duration-300"
+      :class="isVisible ? 'opacity-100 bg-base-bg/60 backdrop-blur-sm' : 'opacity-0'"
     >
       <div 
         v-if="isVisible"
@@ -131,7 +131,7 @@ onUnmounted(() => {
 
 @keyframes slideUpBounce {
   0% {
-    transform: translateY(150%) scale(0.8);
+    transform: translateY(100vh) scale(0.8);
   }
   100% {
     transform: translateY(0) scale(1);

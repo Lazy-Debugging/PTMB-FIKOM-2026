@@ -82,17 +82,28 @@ export const useChallengeStore = defineStore('challenge', () => {
     }
   }
 
+  async function revealChallenge(challengeId, revealCode) {
+    try {
+      const result = await panitiaService.revealChallenge(challengeId, revealCode)
+      const panitia = panitiaList.value.find((p) => p.id === result.panitia.id)
+      if (panitia) {
+        Object.assign(panitia, result.panitia)
+      }
+      return result
+    } catch (e) {
+      throw e
+    }
+  }
+
   function getPanitiaStatus(panitia) {
     if (panitia.scanned || panitia.isUnlocked) return 'completed'
     if (panitia.status === 'open') return 'active'
     return 'locked'
   }
 
-
-
   return {
     panitiaList, isLoading, error, isScanning,
     totalPoints, completedCount, openCount, totalCount,
-    fetchPanitia, scanQR, unlockManual, getPanitiaStatus,
+    fetchPanitia, scanQR, unlockManual, revealChallenge, getPanitiaStatus,
   }
 })
