@@ -183,6 +183,18 @@ panitiaRoutes.post('/scan', requireParticipantOrAdmin, async (c) => {
     return c.json({ message: 'Challenge sedang ditutup' }, 423)
   }
 
+  // Cek apakah challenge sudah di-reveal oleh user
+  const { data: revealed } = await supabase
+    .from('revealed_challenges')
+    .select('id')
+    .eq('user_id', user.sub)
+    .eq('challenge_id', challengeId)
+    .single()
+
+  if (!revealed) {
+    return c.json({ message: 'Kamu harus mengetahui rahasia challenge ini terlebih dahulu!' }, 403)
+  }
+
   // Cek apakah sudah unlock
   const { data: existing } = await supabase
     .from('unlocks')
@@ -352,6 +364,18 @@ panitiaRoutes.post('/unlock-manual', requireParticipantOrAdmin, async (c) => {
   // Cek status
   if (challenge.status !== 'open') {
     return c.json({ message: 'Challenge sedang ditutup' }, 423)
+  }
+
+  // Cek apakah challenge sudah di-reveal oleh user
+  const { data: revealed } = await supabase
+    .from('revealed_challenges')
+    .select('id')
+    .eq('user_id', user.sub)
+    .eq('challenge_id', challengeId)
+    .single()
+
+  if (!revealed) {
+    return c.json({ message: 'Kamu harus mengetahui rahasia challenge ini terlebih dahulu!' }, 403)
   }
 
   // Cek existing unlock
