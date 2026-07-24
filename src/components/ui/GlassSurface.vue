@@ -12,7 +12,8 @@ defineProps({
   },
   hover: { type: Boolean, default: false },
   interactive: { type: Boolean, default: false },
-  as: { type: String, default: 'div' }
+  as: { type: String, default: 'div' },
+  overflowVisible: { type: Boolean, default: false }
 })
 
 const accentMap = {
@@ -27,8 +28,9 @@ const accentMap = {
 <template>
   <component
     :is="as"
-    class="relative overflow-hidden rounded-card transition-all duration-300"
+    class="relative rounded-card transition-all duration-300"
     :class="[
+      overflowVisible ? 'overflow-visible' : 'overflow-hidden',
       level === 1 ? 'glass-1' : level === 2 ? 'glass-2' : 'glass-3',
       accent !== 'none' ? 'before:content-[\'\'] before:absolute before:top-0 before:left-4 before:right-4 before:h-[2px] before:rounded-full before:opacity-60 ' + accentMap[accent] : '',
       hover ? 'hover:border-base-border-plus' : '',

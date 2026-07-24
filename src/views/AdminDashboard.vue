@@ -779,7 +779,7 @@ const logout = () => {
           </BaseButton>
         </div>
 
-        <GlassSurface v-if="showAddPanitia" level="2" class="p-4 space-y-3">
+        <GlassSurface v-if="showAddPanitia" level="2" class="p-4 space-y-3" :overflow-visible="true">
           <input
             v-model="newPanitia.name"
             placeholder="Nama challenge (e.g. Ice Breaking)"
@@ -898,7 +898,7 @@ const logout = () => {
           </select>
         </div>
 
-        <GlassSurface v-if="showAddPanitiaAccount" level="2" class="p-4 space-y-3">
+        <GlassSurface v-if="showAddPanitiaAccount" level="2" class="p-4 space-y-3" :overflow-visible="true">
           <input
             v-model="newPanitiaAccount.nim"
             placeholder="NIM akun panitia"

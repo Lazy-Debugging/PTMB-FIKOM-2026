@@ -81,7 +81,7 @@ onUnmounted(() => {
     <!-- Dropdown Menu -->
     <div 
       v-if="isOpen"
-      class="absolute z-50 w-full mt-1 bg-base-dark border border-white/15 rounded-xl shadow-xl overflow-hidden"
+      class="absolute z-50 w-full mt-1 bg-base-card border border-base-border rounded-xl shadow-2xl overflow-hidden backdrop-blur-xl"
     >
       <div class="max-h-60 overflow-y-auto py-1 custom-scrollbar">
         <div v-if="options.length === 0" class="px-4 py-3 text-sm text-text-muted text-center">
