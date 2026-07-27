@@ -71,15 +71,13 @@ function getStatus(panitia) {
 
 function handleTap(panitia) {
   const status = getPanitiaStatus(panitia)
-  if (status === 'active') {
-    if (panitia.isRevealed === false) {
-      selectedPanitiaForReveal.value = panitia
-      revealCodeInput.value = ''
-      revealError.value = ''
-      showRevealModal.value = true
-    } else {
-      router.push('/unlock')
-    }
+  if (panitia.isRevealed === false) {
+    selectedPanitiaForReveal.value = panitia
+    revealCodeInput.value = ''
+    revealError.value = ''
+    showRevealModal.value = true
+  } else if (status === 'active') {
+    router.push('/unlock')
   }
 }
 
@@ -155,11 +153,11 @@ onMounted(() => {
         :key="p.id"
         level="1"
         :accent="getPanitiaStatus(p) === 'active' ? 'brand' : getPanitiaStatus(p) === 'completed' ? 'teal' : 'none'"
-        :interactive="getPanitiaStatus(p) === 'active'"
+        :interactive="getPanitiaStatus(p) === 'active' || p.isRevealed === false"
         class="p-4 transition-all duration-200"
         :class="[
           getStatus(p).borderClass,
-          getPanitiaStatus(p) === 'locked' ? 'opacity-70' : ''
+          getPanitiaStatus(p) === 'locked' && p.isRevealed !== false ? 'opacity-70' : ''
         ]"
         @click="handleTap(p)"
       >
