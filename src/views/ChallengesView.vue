@@ -239,50 +239,52 @@ onMounted(() => {
     </div>
     
     <!-- Reveal Modal -->
-    <div
-      v-if="showRevealModal"
-      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-base-bg/90 backdrop-blur-sm animate-fade-in"
-    >
-      <GlassSurface level="2" accent="brand" class="w-full max-w-sm p-6 text-center animate-slide-up relative">
-        <button
-          @click="showRevealModal = false"
-          class="absolute top-4 right-4 p-2 rounded-full bg-white/5 text-text-muted hover:text-white transition-colors"
-          :disabled="isRevealing"
-        >
-          <X class="w-5 h-5" />
-        </button>
+    <Teleport to="body">
+      <div
+        v-if="showRevealModal"
+        class="fixed inset-0 z-[999] flex items-center justify-center p-4 bg-base-dark/90 backdrop-blur-sm animate-fade-in"
+      >
+        <GlassSurface level="2" accent="brand" class="w-full max-w-sm p-6 text-center animate-slide-up relative">
+          <button
+            @click="showRevealModal = false"
+            class="absolute top-4 right-4 p-2 rounded-full bg-white/5 text-text-muted hover:text-white transition-colors"
+            :disabled="isRevealing"
+          >
+            <X class="w-5 h-5" />
+          </button>
 
-        <div class="w-16 h-16 rounded-full bg-brand/15 flex items-center justify-center mx-auto mb-4">
-          <Lock class="w-8 h-8 text-brand" />
-        </div>
+          <div class="w-16 h-16 rounded-full bg-brand/15 flex items-center justify-center mx-auto mb-4">
+            <Lock class="w-8 h-8 text-brand" />
+          </div>
 
-        <h2 class="text-xl font-bold text-white mb-2">Buka Rahasia</h2>
-        <p class="text-sm text-text-secondary mb-6">
-          Minta Kode Pembuka dari panitia <strong class="text-brand">{{ selectedPanitiaForReveal?.name }}</strong> untuk melihat detail tantangan.
-        </p>
+          <h2 class="text-xl font-bold text-white mb-2">Buka Rahasia</h2>
+          <p class="text-sm text-text-secondary mb-6">
+            Minta Kode Pembuka dari panitia <strong class="text-brand">{{ selectedPanitiaForReveal?.name }}</strong> untuk melihat detail tantangan.
+          </p>
 
-        <BaseInput
-          v-model="revealCodeInput"
-          type="text"
-          label="Kode Pembuka (6 Karakter)"
-          placeholder="Contoh: AB12CD"
-          :error="revealError"
-          @update:modelValue="normalizeRevealCode"
-          @keyup.enter="submitReveal"
-          maxlength="6"
-          class="text-center font-mono text-xl tracking-widest mb-6 uppercase"
-          :disabled="isRevealing"
-        />
+          <BaseInput
+            v-model="revealCodeInput"
+            type="text"
+            label="Kode Pembuka (6 Karakter)"
+            placeholder="Contoh: AB12CD"
+            :error="revealError"
+            @update:modelValue="normalizeRevealCode"
+            @keyup.enter="submitReveal"
+            maxlength="6"
+            class="text-center font-mono text-xl tracking-widest mb-6 uppercase"
+            :disabled="isRevealing"
+          />
 
-        <BaseButton
-          variant="primary"
-          class="w-full"
-          :isLoading="isRevealing"
-          @click="submitReveal"
-        >
-          Buka Sekarang
-        </BaseButton>
-      </GlassSurface>
-    </div>
+          <BaseButton
+            variant="primary"
+            class="w-full"
+            :isLoading="isRevealing"
+            @click="submitReveal"
+          >
+            Buka Sekarang
+          </BaseButton>
+        </GlassSurface>
+      </div>
+    </Teleport>
   </div>
 </template>
