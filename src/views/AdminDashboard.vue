@@ -1187,6 +1187,9 @@ const logout = () => {
             <option value="">Tanpa kelompok</option>
             <option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option>
           </select>
+          <p class="text-[10px] text-teal mt-1">
+            * Email kredensial akan otomatis dikirim ke: <span class="font-mono">{{ newParticipant.nim ? newParticipant.nim + '@student.unika.ac.id' : '[NIM]@student.unika.ac.id' }}</span>
+          </p>
           <div class="flex gap-2">
             <BaseButton variant="primary" full-width @click="addParticipant">
               <Save class="w-4 h-4 inline mr-1" />
@@ -1202,7 +1205,8 @@ const logout = () => {
             <h3 class="text-sm font-semibold text-text-primary">Import CSV</h3>
           </div>
           <p class="text-xs text-text-muted mb-4">
-          Format: <code class="bg-white/10 px-1 rounded text-brand">nim,nama,kelompok,password</code>. Pisahkan dengan koma.
+          Format: <code class="bg-white/10 px-1 rounded text-brand">nim,nama,kelompok,password</code>. Pisahkan dengan koma.<br>
+          <span class="text-[10px] text-teal block mt-1">* Email berisi kredensial akan otomatis dikirimkan ke <code>[NIM]@student.unika.ac.id</code> untuk setiap baris.</span>
         </p>
           <textarea
             v-model="csvText"

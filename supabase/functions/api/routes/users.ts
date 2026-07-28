@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import { supabase } from '../_shared/supabase.ts'
 import { requireAdmin, getUser } from '../_shared/auth.ts'
 import { generateAccessCode, sanitize } from '../_shared/validation.ts'
+import { sendWelcomeEmail } from '../_shared/email.ts'
 
 export const userRoutes = new Hono()
 
@@ -102,11 +103,14 @@ userRoutes.post('/', requireAdmin, async (c) => {
     return c.json({ message: 'Gagal generate kode akses' }, 500)
   }
 
+  const email = `${nim}@student.unika.ac.id`
+
   const { data: user, error } = await supabase
     .from('users')
     .insert({
       nim,
       name,
+      email,
       group_name: groupName || null,
       group_id: groupId,
       access_code_hash: hashData,
@@ -126,6 +130,9 @@ userRoutes.post('/', requireAdmin, async (c) => {
     action: 'create_user',
     target: nim,
   })
+
+  // Send welcome email asynchronously
+  sendWelcomeEmail(email, name, nim, accessCode).catch(e => console.error("Email error:", e))
 
   return c.json({
     user: {
@@ -188,11 +195,14 @@ userRoutes.post('/import', requireAdmin, async (c) => {
       continue
     }
 
+    const email = `${nim}@student.unika.ac.id`
+
     const { error } = await supabase
       .from('users')
       .insert({
         nim,
         name,
+        email,
         group_name: groupName || null,
         group_id: groupId,
         access_code_hash: hashData,
@@ -203,6 +213,7 @@ userRoutes.post('/import', requireAdmin, async (c) => {
       skipped.push({ nim, reason: error.message })
     } else {
       created.push({ nim, name, groupName: groupName || '', accessCode })
+      sendWelcomeEmail(email, name, nim, accessCode).catch(e => console.error("Email error:", e))
     }
   }
 
@@ -238,6 +249,12 @@ userRoutes.post('/:id/reset-code', requireAdmin, async (c) => {
 
   if (error) {
     return c.json({ message: 'Gagal reset kode akses' }, 500)
+  }
+
+  // Fetch user to send email
+  const { data: user } = await supabase.from('users').select('name, nim, email').eq('id', userId).single()
+  if (user) {
+    sendWelcomeEmail(user.email, user.name, user.nim, accessCode).catch(e => console.error("Email error:", e))
   }
 
   const admin = getUser(c)
