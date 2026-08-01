@@ -19,8 +19,8 @@ const recordingProgress = ref(0)
 const downloadingImage = ref(false)
 const copiedCaption = ref(false)
 
-// Placeholder caption - user will provide the real one later
-const captionText = `Halo! Saya siap mengikuti PTMB FIKOM SCU 2026! 🚀✨\n\n#PTMBFIKOM2026 #FIKOMSCU #MabaFIKOM2026`
+// Dynamic caption loaded from settings
+const captionText = ref(`Halo! Saya siap mengikuti PTMB FIKOM SCU 2026! 🚀✨\n\n#PTMBFIKOM2026 #FIKOMSCU #MabaFIKOM2026`)
 
 // Photo transform state (pinch-to-zoom + drag)
 const photoTransform = ref({ x: 0, y: 0, scale: 1 })
@@ -213,7 +213,7 @@ async function downloadVideo() {
 // ===== Copy Caption =====
 async function copyCaption() {
   try {
-    await navigator.clipboard.writeText(captionText)
+    await navigator.clipboard.writeText(captionText.value)
     copiedCaption.value = true
     setTimeout(() => { copiedCaption.value = false }, 2000)
   } catch (e) {
@@ -222,6 +222,17 @@ async function copyCaption() {
 }
 
 onMounted(async () => {
+  // Load dynamic caption from settings
+  try {
+    const { twibbonService } = await import('@/services/twibbonService.js')
+    const settings = await twibbonService.getSettings()
+    if (settings && settings.twibbonCaption) {
+      captionText.value = settings.twibbonCaption
+    }
+  } catch (e) {
+    console.error('Gagal memuat setting twibbon', e)
+  }
+
   await loadPhoto()
 
   // Setup canvas

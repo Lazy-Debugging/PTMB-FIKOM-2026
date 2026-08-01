@@ -13,6 +13,10 @@ export const twibbonService = {
     return apiRequest('/twibbon/filters')
   },
 
+  async getSettings() {
+    return apiRequest('/settings')
+  },
+
   // ===== Admin =====
 
   async adminGetFrames() {
@@ -60,6 +64,13 @@ export const twibbonService = {
   async adminDeleteFilter(id) {
     return apiRequest(`/admin/twibbon/filters/${id}`, {
       method: 'DELETE',
+    })
+  },
+
+  async adminUpdateSettings(payload) {
+    return apiRequest('/admin/settings', {
+      method: 'PUT',
+      body: JSON.stringify(payload)
     })
   },
 

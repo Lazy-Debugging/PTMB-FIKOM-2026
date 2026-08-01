@@ -19,6 +19,10 @@ const activeSubTab = ref('frames') // 'frames' or 'filters'
 const showFrameModal = ref(false)
 const showFilterModal = ref(false)
 const isSaving = ref(false)
+const isSavingCaption = ref(false)
+
+// Caption State
+const twibbonCaption = ref('')
 
 // Form State
 const defaultFrame = { name: '', videoUrl: '', targetRole: 'all', targetGroupId: '' }
@@ -32,14 +36,18 @@ const uploadProgress = ref(false)
 async function loadData() {
   isLoading.value = true
   try {
-    const [framesData, filtersData, groupsData] = await Promise.all([
+    const [framesData, filtersData, groupsData, settingsData] = await Promise.all([
       twibbonService.adminGetFrames(),
       twibbonService.adminGetFilters(),
-      groupService.listAdmin()
+      groupService.listAdmin(),
+      twibbonService.getSettings(),
     ])
     frames.value = framesData
     filters.value = filtersData
     groups.value = groupsData
+    if (settingsData && settingsData.twibbonCaption) {
+      twibbonCaption.value = settingsData.twibbonCaption
+    }
   } catch (e) {
     toast.error('Gagal memuat data twibbon')
   } finally {
@@ -186,6 +194,18 @@ async function toggleFilterStatus(id, currentStatus) {
   } catch (e) {}
 }
 
+async function saveCaption() {
+  isSavingCaption.value = true
+  try {
+    await twibbonService.adminUpdateSettings({ twibbonCaption: twibbonCaption.value })
+    toast.success('Caption berhasil disimpan')
+  } catch (e) {
+    toast.error('Gagal menyimpan caption')
+  } finally {
+    isSavingCaption.value = false
+  }
+}
+
 onMounted(() => {
   loadData()
 })
@@ -237,8 +257,24 @@ onMounted(() => {
       <Loader2 class="w-8 h-8 text-brand animate-spin" />
     </div>
 
+    <!-- Caption Setting -->
+    <GlassSurface v-if="!isLoading" level="1" class="p-4 border border-white/10">
+      <h3 class="text-sm font-semibold text-text-primary mb-3">Format Caption Instagram</h3>
+      <textarea 
+        v-model="twibbonCaption" 
+        rows="4" 
+        class="w-full p-3 rounded-lg bg-black/30 border border-white/10 text-sm text-white focus:border-brand focus:outline-none resize-y mb-3"
+        placeholder="Ketik caption default di sini..."
+      ></textarea>
+      <div class="flex justify-end">
+        <BaseButton @click="saveCaption" variant="secondary" size="sm" :loading="isSavingCaption">
+          Simpan Caption
+        </BaseButton>
+      </div>
+    </GlassSurface>
+
     <!-- FRAMES LIST -->
-    <div v-else-if="activeSubTab === 'frames'" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+    <div v-if="!isLoading && activeSubTab === 'frames'" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
       <GlassSurface v-if="frames.length === 0" level="1" class="p-8 text-center col-span-full border border-white/10">
         <Camera class="w-12 h-12 text-text-muted mx-auto mb-3" />
         <p class="text-text-muted text-sm">Belum ada frame twibbon</p>
@@ -288,7 +324,7 @@ onMounted(() => {
     </div>
 
     <!-- FILTERS LIST -->
-    <div v-else-if="activeSubTab === 'filters'" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+    <div v-if="!isLoading && activeSubTab === 'filters'" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
       <GlassSurface v-if="filters.length === 0" level="1" class="p-8 text-center col-span-full border border-white/10">
         <Palette class="w-12 h-12 text-text-muted mx-auto mb-3" />
         <p class="text-text-muted text-sm">Belum ada filter warna</p>

@@ -27,6 +27,7 @@ settingsRoutes.get('/', async (c) => {
     wallMode: settings.wall_mode || 'hidden',
     eventDay: settings.event_day || 1,
     maintenance: settings.maintenance || false,
+    twibbonCaption: settings.twibbon_caption || 'Halo! Saya siap mengikuti PTMB FIKOM SCU 2026! 🚀✨\n\n#PTMBFIKOM2026 #FIKOMSCU #MabaFIKOM2026',
   })
 })
 
@@ -36,6 +37,7 @@ settingsRoutes.put('/', requireAdmin, async (c) => {
     wallMode?: string
     eventDay?: number
     maintenance?: boolean
+    twibbonCaption?: string
   }>()
 
   const updates: { key: string; value: string }[] = []
@@ -48,6 +50,9 @@ settingsRoutes.put('/', requireAdmin, async (c) => {
   }
   if (typeof body.maintenance === 'boolean') {
     updates.push({ key: 'maintenance', value: String(body.maintenance) })
+  }
+  if (body.twibbonCaption !== undefined) {
+    updates.push({ key: 'twibbon_caption', value: body.twibbonCaption })
   }
 
   for (const update of updates) {
@@ -69,5 +74,6 @@ settingsRoutes.put('/', requireAdmin, async (c) => {
     wallMode: settings.wall_mode || 'hidden',
     eventDay: settings.event_day || 1,
     maintenance: settings.maintenance || false,
+    twibbonCaption: settings.twibbon_caption || 'Halo! Saya siap mengikuti PTMB FIKOM SCU 2026! 🚀✨\n\n#PTMBFIKOM2026 #FIKOMSCU #MabaFIKOM2026',
   })
 })
