@@ -5,8 +5,9 @@ import {
   LogOut, Target, MessageCircleQuestion, Users, Trophy,
   Plus, Trash2, Save, ChevronRight, Lock, Unlock, Eye,
   Shield, BarChart3, StickyNote, CheckCircle2, UsersRound,
-  Upload, Search, Edit3, X, QrCode, Download
+  Upload, Search, Edit3, X, QrCode, Download, Camera
 } from 'lucide-vue-next'
+import AdminTwibbon from '@/components/admin/AdminTwibbon.vue'
 import MultiSelectDropdown from '@/components/ui/MultiSelectDropdown.vue'
 import GlassSurface from '@/components/ui/GlassSurface.vue'
 import StatCard from '@/components/ui/StatCard.vue'
@@ -621,6 +622,7 @@ const tabs = [
   { id: 'panitia', label: 'Panitia', icon: Shield },
   { id: 'groups', label: 'Kelompok', icon: UsersRound },
   { id: 'peserta', label: 'Peserta', icon: Users },
+  { id: 'twibbon', label: 'Twibbon', icon: Camera },
   { id: 'qna', label: 'QnA', icon: MessageCircleQuestion },
 ]
 
@@ -1401,6 +1403,11 @@ const logout = () => {
             </div>
           </div>
         </template>
+      </div>
+
+      <!-- TAB: Twibbon -->
+      <div v-else-if="activeTab === 'twibbon'">
+        <AdminTwibbon />
       </div>
     </div>
   </div>

@@ -9,6 +9,7 @@ import { wallRoutes, wallAdminRoutes } from './routes/wall.ts'
 import { qnaRoutes, qnaAdminRoutes } from './routes/qna.ts'
 import { groupRoutes, groupAdminRoutes } from './routes/groups.ts'
 import { leaderboardRoutes } from './routes/leaderboard.ts'
+import { twibbonRoutes, twibbonAdminRoutes } from './routes/twibbon.ts'
 import { supabase } from './_shared/supabase.ts'
 
 const app = new Hono()
@@ -69,6 +70,8 @@ app.route('/admin/qna', qnaAdminRoutes)
 app.route('/groups', groupRoutes)
 app.route('/admin/groups', groupAdminRoutes)
 app.route('/leaderboard', leaderboardRoutes)
+app.route('/twibbon', twibbonRoutes)
+app.route('/admin/twibbon', twibbonAdminRoutes)
 
 // /admin/stats — dipasang terpisah agar tidak konflik dengan /admin/users/:id
 app.get('/admin/stats', async (c) => {

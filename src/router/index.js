@@ -55,6 +55,12 @@ const routes = [
     meta: { requiresAuth: true, roles: ['participant', 'admin'] }
   },
   {
+    path: '/twibbon',
+    name: 'Twibbon',
+    component: () => import('../views/TwibbonView.vue'),
+    meta: { requiresAuth: true, roles: ['participant', 'panitia', 'admin'] }
+  },
+  {
     path: '/panitia/dashboard',
     name: 'PanitiaDashboard',
     component: () => import('../views/PanitiaDashboard.vue'),

@@ -18,7 +18,7 @@ export async function sendWelcomeEmail(email: string, name: string, nim: string,
     return;
   }
 
-  const webUrl = "https://ptmb.fikom.scu.ac.id"; // Sesuaikan dengan domain asli
+  const webUrl = "https://ptmb-fikom-2026.pages.dev/"; 
   const subject = "Selamat Datang di PTMB FIKOM SCU 2026!";
 
   const html = `
@@ -62,12 +62,41 @@ export async function sendWelcomeEmail(email: string, name: string, nim: string,
       </p>
     </div>
   `;
+  const textFallback = `
+Halo ${name},
+
+Selamat datang! Akun kamu untuk aplikasi PTMB FIKOM SCU 2026 telah berhasil dibuat. Berikut adalah informasi login kamu:
+
+NIM: ${nim}
+Kode Akses: ${accessCode}
+
+Silakan login melalui tautan berikut: ${webUrl}
+
+--------------------------------------------------
+CARA INSTALASI APLIKASI (PWA)
+Agar lebih mudah diakses, kamu bisa menginstal aplikasi ini ke layar utama HP kamu (Home Screen).
+
+Bagi Pengguna Android (Google Chrome):
+1. Buka tautan web di atas menggunakan Google Chrome.
+2. Tunggu beberapa saat, lalu akan muncul pilihan "Add to Home Screen" di bagian bawah.
+3. Klik opsi tersebut, atau buka menu Chrome (titik tiga di kanan atas) dan pilih "Add to Home Screen".
+
+Bagi Pengguna iOS/iPhone (Safari):
+1. Buka tautan web di atas WAJIB menggunakan Safari.
+2. Ketuk ikon Share (kotak dengan panah ke atas) di bagian bawah layar.
+3. Gulir ke bawah dan pilih "Add to Home Screen".
+4. Ketuk "Add" di pojok kanan atas.
+--------------------------------------------------
+
+Email ini dikirim secara otomatis oleh Sistem PTMB FIKOM SCU 2026. Harap tidak membalas email ini.
+  `.trim();
 
   try {
     const info = await transporter.sendMail({
       from: `"PTMB FIKOM SCU" <${SMTP_USER}>`,
       to: email,
       subject,
+      text: textFallback,
       html,
     });
     console.log(`Email terkirim ke ${email}: ${info.messageId}`);

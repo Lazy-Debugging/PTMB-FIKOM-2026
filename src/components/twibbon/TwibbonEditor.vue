@@ -1,0 +1,332 @@
+<script setup>
+import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { Download, Film, Image, RotateCcw, Loader2, Move } from 'lucide-vue-next'
+
+const props = defineProps({
+  photoUrl: { type: String, required: true },
+  frameVideoUrl: { type: String, required: true },
+  activeFilter: { type: String, default: 'none' },
+})
+
+const emit = defineEmits(['retake'])
+
+const canvasRef = ref(null)
+const videoRef = ref(null)
+const containerRef = ref(null)
+const isPlaying = ref(false)
+const isRecording = ref(false)
+const recordingProgress = ref(0)
+const downloadingImage = ref(false)
+
+// Photo transform state (pinch-to-zoom + drag)
+const photoTransform = ref({ x: 0, y: 0, scale: 1 })
+const touchState = ref({ startX: 0, startY: 0, startScale: 1, startDist: 0, isDragging: false })
+
+const SIZE = 1080
+let animFrame = null
+let photoImg = null
+
+function loadPhoto() {
+  return new Promise((resolve) => {
+    const img = new window.Image()
+    img.crossOrigin = 'anonymous'
+    img.onload = () => {
+      photoImg = img
+      resolve()
+    }
+    img.src = props.photoUrl
+  })
+}
+
+function drawFrame() {
+  if (!canvasRef.value || !videoRef.value || !photoImg) return
+
+  const canvas = canvasRef.value
+  const ctx = canvas.getContext('2d')
+  const video = videoRef.value
+
+  ctx.clearRect(0, 0, SIZE, SIZE)
+
+  // Draw photo with transform + filter
+  ctx.save()
+  if (props.activeFilter && props.activeFilter !== 'none') {
+    ctx.filter = props.activeFilter
+  }
+
+  const t = photoTransform.value
+  const imgW = photoImg.width
+  const imgH = photoImg.height
+  const coverScale = Math.max(SIZE / imgW, SIZE / imgH) * t.scale
+  const drawW = imgW * coverScale
+  const drawH = imgH * coverScale
+  const drawX = (SIZE - drawW) / 2 + t.x
+  const drawY = (SIZE - drawH) / 2 + t.y
+
+  ctx.drawImage(photoImg, drawX, drawY, drawW, drawH)
+  ctx.restore()
+
+  // Draw video frame (twibbon overlay with alpha)
+  if (video.readyState >= 2) {
+    const vw = video.videoWidth
+    const vh = video.videoHeight
+    const vScale = Math.max(SIZE / vw, SIZE / vh)
+    const dw = vw * vScale
+    const dh = vh * vScale
+    ctx.drawImage(video, (SIZE - dw) / 2, (SIZE - dh) / 2, dw, dh)
+  }
+
+  animFrame = requestAnimationFrame(drawFrame)
+}
+
+function startRenderLoop() {
+  if (animFrame) cancelAnimationFrame(animFrame)
+  drawFrame()
+}
+
+function stopRenderLoop() {
+  if (animFrame) {
+    cancelAnimationFrame(animFrame)
+    animFrame = null
+  }
+}
+
+// ===== Touch handlers for pinch-to-zoom & drag =====
+function onTouchStart(e) {
+  if (e.touches.length === 1) {
+    touchState.value.startX = e.touches[0].clientX - photoTransform.value.x
+    touchState.value.startY = e.touches[0].clientY - photoTransform.value.y
+    touchState.value.isDragging = true
+  } else if (e.touches.length === 2) {
+    const dx = e.touches[0].clientX - e.touches[1].clientX
+    const dy = e.touches[0].clientY - e.touches[1].clientY
+    touchState.value.startDist = Math.sqrt(dx * dx + dy * dy)
+    touchState.value.startScale = photoTransform.value.scale
+  }
+}
+
+function onTouchMove(e) {
+  e.preventDefault()
+  if (e.touches.length === 1 && touchState.value.isDragging) {
+    photoTransform.value.x = e.touches[0].clientX - touchState.value.startX
+    photoTransform.value.y = e.touches[0].clientY - touchState.value.startY
+  } else if (e.touches.length === 2) {
+    const dx = e.touches[0].clientX - e.touches[1].clientX
+    const dy = e.touches[0].clientY - e.touches[1].clientY
+    const dist = Math.sqrt(dx * dx + dy * dy)
+    const scale = touchState.value.startScale * (dist / touchState.value.startDist)
+    photoTransform.value.scale = Math.max(0.5, Math.min(3, scale))
+  }
+}
+
+function onTouchEnd() {
+  touchState.value.isDragging = false
+}
+
+// ===== Download as image =====
+async function downloadImage() {
+  if (!canvasRef.value) return
+  downloadingImage.value = true
+
+  await new Promise(r => setTimeout(r, 50)) // wait for frame to render
+
+  canvasRef.value.toBlob((blob) => {
+    if (!blob) return
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `twibbon_ptmb_${Date.now()}.png`
+    a.click()
+    URL.revokeObjectURL(url)
+    downloadingImage.value = false
+  }, 'image/png')
+}
+
+// ===== Download as video =====
+async function downloadVideo() {
+  if (!canvasRef.value || !videoRef.value) return
+  isRecording.value = true
+  recordingProgress.value = 0
+
+  const canvas = canvasRef.value
+  const video = videoRef.value
+
+  // Reset video to beginning
+  video.currentTime = 0
+  await video.play()
+
+  const stream = canvas.captureStream(30) // 30fps
+  const chunks = []
+
+  // Try mp4 first (some browsers), then webm
+  const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
+    ? 'video/webm;codecs=vp9'
+    : MediaRecorder.isTypeSupported('video/webm')
+    ? 'video/webm'
+    : 'video/mp4'
+
+  const recorder = new MediaRecorder(stream, {
+    mimeType,
+    videoBitsPerSecond: 5000000,
+  })
+
+  recorder.ondataavailable = (e) => {
+    if (e.data.size > 0) chunks.push(e.data)
+  }
+
+  recorder.onstop = () => {
+    const blob = new Blob(chunks, { type: mimeType })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    const ext = mimeType.includes('mp4') ? 'mp4' : 'webm'
+    a.download = `twibbon_ptmb_${Date.now()}.${ext}`
+    a.click()
+    URL.revokeObjectURL(url)
+    isRecording.value = false
+    recordingProgress.value = 0
+  }
+
+  recorder.start()
+
+  // Record for the duration of the video (or max 10s)
+  const duration = video.duration || 5
+  const recordDuration = Math.min(duration, 10) * 1000
+
+  // Progress tracking
+  const startTime = Date.now()
+  const progressInterval = setInterval(() => {
+    const elapsed = Date.now() - startTime
+    recordingProgress.value = Math.min(100, Math.round((elapsed / recordDuration) * 100))
+  }, 100)
+
+  setTimeout(() => {
+    clearInterval(progressInterval)
+    recorder.stop()
+    video.currentTime = 0
+  }, recordDuration)
+}
+
+onMounted(async () => {
+  await loadPhoto()
+
+  // Setup canvas
+  if (canvasRef.value) {
+    canvasRef.value.width = SIZE
+    canvasRef.value.height = SIZE
+  }
+
+  // Setup video
+  if (videoRef.value) {
+    videoRef.value.addEventListener('canplaythrough', () => {
+      isPlaying.value = true
+      videoRef.value.play()
+      startRenderLoop()
+    })
+    videoRef.value.src = props.frameVideoUrl
+    videoRef.value.load()
+  }
+})
+
+onBeforeUnmount(() => {
+  stopRenderLoop()
+})
+</script>
+
+<template>
+  <div class="twibbon-editor flex flex-col min-h-dvh bg-base-dark">
+    <!-- Preview area -->
+    <div class="flex-1 flex items-center justify-center px-4 pt-4">
+      <div
+        ref="containerRef"
+        class="relative w-full max-w-[400px] aspect-square rounded-2xl overflow-hidden shadow-2xl shadow-brand/20"
+        @touchstart.passive="onTouchStart"
+        @touchmove="onTouchMove"
+        @touchend.passive="onTouchEnd"
+      >
+        <!-- Canvas (composited output) -->
+        <canvas
+          ref="canvasRef"
+          class="w-full h-full"
+        />
+
+        <!-- Drag hint overlay -->
+        <div
+          v-if="isPlaying && !isRecording"
+          class="absolute inset-0 flex items-center justify-center pointer-events-none opacity-0 animate-fade-hint"
+        >
+          <div class="bg-black/50 rounded-full px-4 py-2 flex items-center gap-2">
+            <Move class="w-4 h-4 text-white" />
+            <span class="text-xs text-white font-medium">Geser & zoom foto</span>
+          </div>
+        </div>
+
+        <!-- Loading -->
+        <div v-if="!isPlaying" class="absolute inset-0 flex items-center justify-center bg-base-dark">
+          <Loader2 class="w-8 h-8 text-brand animate-spin" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Hidden video element for twibbon -->
+    <video
+      ref="videoRef"
+      muted
+      loop
+      playsinline
+      class="hidden"
+      crossorigin="anonymous"
+    />
+
+    <!-- Bottom controls -->
+    <div class="shrink-0 p-6 space-y-4" style="padding-bottom: calc(24px + env(safe-area-inset-bottom))">
+      <!-- Download buttons -->
+      <div class="flex gap-3">
+        <button
+          @click="downloadImage"
+          :disabled="!isPlaying || isRecording || downloadingImage"
+          class="flex-1 h-12 rounded-xl bg-gradient-to-r from-brand to-pink flex items-center justify-center gap-2 text-white font-semibold text-sm active:scale-95 transition-transform disabled:opacity-40"
+        >
+          <Image class="w-4 h-4" />
+          {{ downloadingImage ? 'Menyimpan...' : 'Simpan Foto' }}
+        </button>
+
+        <button
+          @click="downloadVideo"
+          :disabled="!isPlaying || isRecording || downloadingImage"
+          class="flex-1 h-12 rounded-xl bg-gradient-to-r from-royal to-teal flex items-center justify-center gap-2 text-white font-semibold text-sm active:scale-95 transition-transform disabled:opacity-40 relative overflow-hidden"
+        >
+          <!-- Recording progress bar -->
+          <div
+            v-if="isRecording"
+            class="absolute inset-y-0 left-0 bg-white/20 transition-all duration-200"
+            :style="{ width: `${recordingProgress}%` }"
+          />
+          <span class="relative z-10 flex items-center gap-2">
+            <Film class="w-4 h-4" />
+            {{ isRecording ? `Merekam ${recordingProgress}%` : 'Simpan Video' }}
+          </span>
+        </button>
+      </div>
+
+      <!-- Retake button -->
+      <button
+        @click="$emit('retake')"
+        :disabled="isRecording"
+        class="w-full h-10 rounded-xl glass-1 flex items-center justify-center gap-2 text-text-secondary text-sm font-medium active:scale-95 transition-transform disabled:opacity-40"
+      >
+        <RotateCcw class="w-4 h-4" />
+        Foto Ulang
+      </button>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+@keyframes fadeHint {
+  0%, 70% { opacity: 0.8; }
+  100% { opacity: 0; }
+}
+.animate-fade-hint {
+  animation: fadeHint 3s ease-out forwards;
+}
+</style>

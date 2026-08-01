@@ -1,7 +1,7 @@
 <script setup>
 import { useRoute, useRouter } from 'vue-router'
 import { computed, ref, nextTick, onMounted } from 'vue'
-import { Home, LockOpen, Trophy, StickyNote, Target, MessageCircleQuestion } from 'lucide-vue-next'
+import { Home, LockOpen, Trophy, StickyNote, Target, MessageCircleQuestion, Camera } from 'lucide-vue-next'
 import { useSettingsStore } from '@/stores/settingsStore.js'
 import { useAuthStore } from '@/stores/authStore.js'
 
@@ -14,6 +14,7 @@ const participantNavItems = [
   { path: '/home', label: 'Home', icon: Home },
   { path: '/challenges', label: 'Quest', icon: Target },
   { path: '/unlock', label: 'Unlock', icon: LockOpen },
+  { path: '/twibbon', label: 'Twibbon', icon: Camera },
   { path: '/qna', label: 'QnA', icon: MessageCircleQuestion },
   { path: '/leaderboard', label: 'Rank', icon: Trophy },
   { path: '/wall', label: 'Wall', icon: StickyNote },
@@ -21,6 +22,7 @@ const participantNavItems = [
 
 const panitiaNavItems = [
   { path: '/panitia/dashboard', label: 'Game', icon: Target },
+  { path: '/twibbon', label: 'Twibbon', icon: Camera },
   { path: '/leaderboard', label: 'Rank', icon: Trophy },
   { path: '/wall', label: 'Wall', icon: StickyNote },
 ]
