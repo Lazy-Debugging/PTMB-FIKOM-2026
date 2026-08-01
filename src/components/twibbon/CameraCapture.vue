@@ -105,7 +105,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="camera-wrapper fixed inset-0 z-[60] bg-black flex flex-col">
+  <Teleport to="body">
+    <div class="camera-wrapper fixed inset-0 z-[100] bg-black flex flex-col">
     <!-- Close button -->
     <button
       @click="$emit('close')"
@@ -116,25 +117,24 @@ onBeforeUnmount(() => {
     </button>
 
     <!-- Camera preview -->
-    <div class="flex-1 relative overflow-hidden flex items-center justify-center">
-      <video
-        ref="videoRef"
-        playsinline
-        muted
-        autoplay
-        class="absolute inset-0 w-full h-full object-cover"
-        :class="facingMode === 'user' ? 'mirror' : ''"
-        :style="{ filter: activeFilter && activeFilter !== 'none' ? activeFilter : 'none' }"
-      />
+    <div class="flex-1 relative flex flex-col items-center justify-center">
+      <div class="relative w-[85vw] max-w-[400px] aspect-square rounded-2xl overflow-hidden bg-black border-2 border-white/30 shadow-2xl">
+        <video
+          ref="videoRef"
+          playsinline
+          muted
+          autoplay
+          class="absolute inset-0 w-full h-full object-cover"
+          :class="facingMode === 'user' ? 'mirror' : ''"
+          :style="{ filter: activeFilter && activeFilter !== 'none' ? activeFilter : 'none' }"
+        />
 
-      <!-- Square frame guide -->
-      <div class="relative z-10 w-[85vw] max-w-[400px] aspect-square border-2 border-white/30 rounded-2xl pointer-events-none" />
-
-      <!-- Error state -->
-      <div v-if="error" class="absolute inset-0 flex items-center justify-center bg-black/80 z-20 px-8">
-        <div class="text-center">
-          <Camera class="w-12 h-12 text-text-muted mx-auto mb-4" />
-          <p class="text-sm text-text-muted">{{ error }}</p>
+        <!-- Error state -->
+        <div v-if="error" class="absolute inset-0 flex items-center justify-center bg-black/80 z-20 px-8">
+          <div class="text-center">
+            <Camera class="w-12 h-12 text-text-muted mx-auto mb-4" />
+            <p class="text-sm text-text-muted">{{ error }}</p>
+          </div>
         </div>
       </div>
     </div>
@@ -164,7 +164,8 @@ onBeforeUnmount(() => {
 
     <!-- Hidden canvas for capture -->
     <canvas ref="canvasRef" class="hidden" />
-  </div>
+    </div>
+  </Teleport>
 </template>
 
 <style scoped>

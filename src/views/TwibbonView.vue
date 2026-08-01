@@ -149,13 +149,15 @@ onMounted(() => {
         @close="onCloseCamera"
       />
       <!-- Filter carousel overlaid on camera bottom -->
-      <div v-if="filters.length" class="fixed bottom-28 left-0 right-0 z-[65]" style="bottom: calc(112px + env(safe-area-inset-bottom))">
-        <FilterCarousel
-          :filters="filters"
-          :photo-url="null"
-          @select="onFilterSelect"
-        />
-      </div>
+      <Teleport to="body">
+        <div v-if="filters.length" class="fixed bottom-28 left-0 right-0 z-[110]" style="bottom: calc(112px + env(safe-area-inset-bottom))">
+          <FilterCarousel
+            :filters="filters"
+            :photo-url="null"
+            @select="onFilterSelect"
+          />
+        </div>
+      </Teleport>
     </template>
 
     <!-- EDITOR STATE -->
