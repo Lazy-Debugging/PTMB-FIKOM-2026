@@ -270,7 +270,7 @@ onBeforeUnmount(() => {
     <div class="flex-1 flex items-center justify-center px-4 pt-4">
       <div
         ref="containerRef"
-        class="relative w-full max-w-[400px] aspect-square rounded-2xl overflow-hidden shadow-2xl shadow-brand/20"
+        class="relative w-[min(100%,55vh)] max-w-[400px] aspect-square rounded-2xl overflow-hidden shadow-2xl shadow-brand/20"
         @touchstart.passive="onTouchStart"
         @touchmove="onTouchMove"
         @touchend.passive="onTouchEnd"

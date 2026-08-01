@@ -118,7 +118,7 @@ onBeforeUnmount(() => {
 
     <!-- Camera preview -->
     <div class="flex-1 relative flex flex-col items-center justify-center">
-      <div class="relative w-[85vw] max-w-[400px] aspect-square rounded-2xl overflow-hidden bg-black border-2 border-white/30 shadow-2xl">
+      <div class="relative w-[min(85vw,55vh)] max-w-[400px] aspect-square rounded-2xl overflow-hidden bg-black border-2 border-white/30 shadow-2xl">
         <video
           ref="videoRef"
           playsinline
