@@ -106,7 +106,7 @@ onBeforeUnmount(() => {
 
 <template>
   <Teleport to="body">
-    <div class="camera-wrapper fixed inset-0 z-[100] bg-black flex flex-col">
+    <div class="camera-wrapper fixed inset-0 z-[100] bg-black flex flex-col landscape:flex-row">
     <!-- Close button -->
     <button
       @click="$emit('close')"
@@ -118,7 +118,7 @@ onBeforeUnmount(() => {
 
     <!-- Camera preview -->
     <div class="flex-1 relative flex flex-col items-center justify-center">
-      <div class="relative w-[min(85vw,55vh)] max-w-[400px] aspect-square rounded-2xl overflow-hidden bg-black border-2 border-white/30 shadow-2xl">
+      <div class="relative w-[85vw] max-w-[400px] aspect-square rounded-2xl overflow-hidden bg-black border-2 border-white/30 shadow-2xl">
         <video
           ref="videoRef"
           playsinline
@@ -139,8 +139,10 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <!-- Bottom controls -->
-    <div class="shrink-0 pb-8 pt-4 px-6 flex items-center justify-center gap-8" style="padding-bottom: calc(32px + env(safe-area-inset-bottom))">
+    <!-- Bottom/Side controls -->
+    <div 
+      class="shrink-0 flex items-center justify-center gap-8 pb-[calc(32px+env(safe-area-inset-bottom))] pt-4 px-6 landscape:flex-col landscape:h-full landscape:w-32 landscape:pb-[env(safe-area-inset-bottom)] landscape:pr-[calc(32px+env(safe-area-inset-right))] landscape:pt-0"
+    >
       <!-- Spacer -->
       <div class="w-12" />
 
