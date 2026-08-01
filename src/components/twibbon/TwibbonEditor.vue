@@ -1,14 +1,16 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { Download, Film, Image, RotateCcw, Loader2, Move, Copy, CheckCircle2 } from 'lucide-vue-next'
+import { useAuthStore } from '@/stores/authStore.js'
 
 const props = defineProps({
   photoUrl: { type: String, required: true },
   frameVideoUrl: { type: String, required: true },
-  activeFilter: { type: String, default: 'none' },
+  activeFilter: { type: String, default: 'none' }
 })
 
 const emit = defineEmits(['retake'])
+const authStore = useAuthStore()
 
 const canvasRef = ref(null)
 const videoRef = ref(null)
@@ -226,8 +228,12 @@ onMounted(async () => {
   try {
     const { twibbonService } = await import('@/services/twibbonService.js')
     const settings = await twibbonService.getSettings()
-    if (settings && settings.twibbonCaption) {
-      captionText.value = settings.twibbonCaption
+    if (settings) {
+      if (authStore.role === 'panitia' && settings.twibbonCaptionPanitia) {
+        captionText.value = settings.twibbonCaptionPanitia
+      } else if (settings.twibbonCaptionPeserta) {
+        captionText.value = settings.twibbonCaptionPeserta
+      }
     }
   } catch (e) {
     console.error('Gagal memuat setting twibbon', e)

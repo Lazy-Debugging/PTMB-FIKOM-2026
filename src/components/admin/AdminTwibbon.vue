@@ -22,7 +22,8 @@ const isSaving = ref(false)
 const isSavingCaption = ref(false)
 
 // Caption State
-const twibbonCaption = ref('')
+const twibbonCaptionPeserta = ref('')
+const twibbonCaptionPanitia = ref('')
 
 // Form State
 const defaultFrame = { name: '', videoUrl: '', targetRole: 'all', targetGroupId: '' }
@@ -45,8 +46,9 @@ async function loadData() {
     frames.value = framesData
     filters.value = filtersData
     groups.value = groupsData
-    if (settingsData && settingsData.twibbonCaption) {
-      twibbonCaption.value = settingsData.twibbonCaption
+    if (settingsData) {
+      if (settingsData.twibbonCaptionPeserta) twibbonCaptionPeserta.value = settingsData.twibbonCaptionPeserta
+      if (settingsData.twibbonCaptionPanitia) twibbonCaptionPanitia.value = settingsData.twibbonCaptionPanitia
     }
   } catch (e) {
     toast.error('Gagal memuat data twibbon')
@@ -197,7 +199,10 @@ async function toggleFilterStatus(id, currentStatus) {
 async function saveCaption() {
   isSavingCaption.value = true
   try {
-    await twibbonService.adminUpdateSettings({ twibbonCaption: twibbonCaption.value })
+    await twibbonService.adminUpdateSettings({ 
+      twibbonCaptionPeserta: twibbonCaptionPeserta.value,
+      twibbonCaptionPanitia: twibbonCaptionPanitia.value
+    })
     toast.success('Caption berhasil disimpan')
   } catch (e) {
     toast.error('Gagal menyimpan caption')
@@ -260,12 +265,26 @@ onMounted(() => {
     <!-- Caption Setting -->
     <GlassSurface v-if="!isLoading" level="1" class="p-4 border border-white/10">
       <h3 class="text-sm font-semibold text-text-primary mb-3">Format Caption Instagram</h3>
-      <textarea 
-        v-model="twibbonCaption" 
-        rows="4" 
-        class="w-full p-3 rounded-lg bg-black/30 border border-white/10 text-sm text-white focus:border-brand focus:outline-none resize-y mb-3"
-        placeholder="Ketik caption default di sini..."
-      ></textarea>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+        <div>
+          <label class="block text-xs font-medium text-text-muted mb-1">Caption Peserta</label>
+          <textarea 
+            v-model="twibbonCaptionPeserta" 
+            rows="4" 
+            class="w-full p-3 rounded-lg bg-black/30 border border-white/10 text-sm text-white focus:border-brand focus:outline-none resize-y"
+            placeholder="Ketik caption peserta di sini..."
+          ></textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-text-muted mb-1">Caption Panitia</label>
+          <textarea 
+            v-model="twibbonCaptionPanitia" 
+            rows="4" 
+            class="w-full p-3 rounded-lg bg-black/30 border border-white/10 text-sm text-white focus:border-brand focus:outline-none resize-y"
+            placeholder="Ketik caption panitia di sini..."
+          ></textarea>
+        </div>
+      </div>
       <div class="flex justify-end">
         <BaseButton @click="saveCaption" variant="secondary" size="sm" :loading="isSavingCaption">
           Simpan Caption
