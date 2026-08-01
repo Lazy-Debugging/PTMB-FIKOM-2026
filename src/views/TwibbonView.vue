@@ -73,7 +73,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="min-h-dvh animate-slide-up">
+  <div class="animate-slide-up">
     <!-- IDLE STATE: show frame selection + start button -->
     <template v-if="state === 'idle'">
       <div class="px-5 pt-6 pb-4">

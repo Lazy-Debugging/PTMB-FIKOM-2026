@@ -265,7 +265,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="twibbon-editor flex flex-col min-h-dvh bg-base-dark">
+  <div class="twibbon-editor flex flex-col bg-base-dark">
     <!-- Preview area -->
     <div class="flex-1 flex items-center justify-center px-4 pt-4">
       <div
