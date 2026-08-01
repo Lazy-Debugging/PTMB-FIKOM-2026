@@ -20,7 +20,7 @@ import { useToast } from '@/composables/useToast.js'
 import { groupService } from '@/services/groupService.js'
 import { userService } from '@/services/userService.js'
 import { panitiaAccountService } from '@/services/panitiaAccountService.js'
-import html2canvas from 'html2canvas'
+import { toCanvas } from 'html-to-image'
 import GIF from 'gif.js'
 import GifExporter from '@/components/wall/GifExporter.vue'
 
@@ -543,11 +543,10 @@ const downloadWallGif = async () => {
       await nextTick()
       await new Promise(r => setTimeout(r, 100))
       
-      const canvas = await html2canvas(exporter.renderEl, {
-        scale: 1, 
-        useCORS: true,
+      const canvas = await toCanvas(exporter.renderEl, {
+        pixelRatio: 1, 
         backgroundColor: '#211713',
-        logging: false
+        skipFonts: false
       })
       gif.addFrame(canvas, { delay: 2500 })
       gifProgress.value = Math.round(((i + 1) / totalSlides) * 50)
