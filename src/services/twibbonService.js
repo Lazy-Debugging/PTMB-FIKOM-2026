@@ -68,7 +68,7 @@ export const twibbonService = {
   },
 
   async adminUpdateSettings(payload) {
-    return apiRequest('/admin/settings', {
+    return apiRequest('/settings', {
       method: 'PUT',
       body: JSON.stringify(payload)
     })
