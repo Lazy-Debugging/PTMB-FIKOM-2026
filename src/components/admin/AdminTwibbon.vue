@@ -376,7 +376,7 @@ onMounted(() => {
           <div>
             <label class="block text-xs font-medium text-text-muted mb-1">Target Kelompok</label>
             <select v-model="frameForm.targetGroupId" class="w-full h-10 px-3 rounded-lg bg-black/30 border border-white/10 text-sm text-white focus:border-brand focus:outline-none appearance-none">
-              <option value="">Semua Kelompok</option>
+              <option value="">Tidak Terkait Kelompok Siapapun (Semua)</option>
               <option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option>
             </select>
           </div>
@@ -422,7 +422,7 @@ onMounted(() => {
           <div>
             <label class="block text-xs font-medium text-text-muted mb-1">Target Kelompok</label>
             <select v-model="filterForm.targetGroupId" class="w-full h-10 px-3 rounded-lg bg-black/30 border border-white/10 text-sm text-white focus:border-brand focus:outline-none appearance-none">
-              <option value="">Semua Kelompok</option>
+              <option value="">Tidak Terkait Kelompok Siapapun (Semua)</option>
               <option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option>
             </select>
           </div>

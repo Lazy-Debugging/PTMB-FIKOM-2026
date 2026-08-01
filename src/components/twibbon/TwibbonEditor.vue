@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
-import { Download, Film, Image, RotateCcw, Loader2, Move } from 'lucide-vue-next'
+import { Download, Film, Image, RotateCcw, Loader2, Move, Copy, CheckCircle2 } from 'lucide-vue-next'
 
 const props = defineProps({
   photoUrl: { type: String, required: true },
@@ -17,6 +17,10 @@ const isPlaying = ref(false)
 const isRecording = ref(false)
 const recordingProgress = ref(0)
 const downloadingImage = ref(false)
+const copiedCaption = ref(false)
+
+// Placeholder caption - user will provide the real one later
+const captionText = `Halo! Saya siap mengikuti PTMB FIKOM SCU 2026! 🚀✨\n\n#PTMBFIKOM2026 #FIKOMSCU #MabaFIKOM2026`
 
 // Photo transform state (pinch-to-zoom + drag)
 const photoTransform = ref({ x: 0, y: 0, scale: 1 })
@@ -206,6 +210,17 @@ async function downloadVideo() {
   }, recordDuration)
 }
 
+// ===== Copy Caption =====
+async function copyCaption() {
+  try {
+    await navigator.clipboard.writeText(captionText)
+    copiedCaption.value = true
+    setTimeout(() => { copiedCaption.value = false }, 2000)
+  } catch (e) {
+    console.error('Failed to copy', e)
+  }
+}
+
 onMounted(async () => {
   await loadPhoto()
 
@@ -308,15 +323,27 @@ onBeforeUnmount(() => {
         </button>
       </div>
 
-      <!-- Retake button -->
-      <button
-        @click="$emit('retake')"
-        :disabled="isRecording"
-        class="w-full h-10 rounded-xl glass-1 flex items-center justify-center gap-2 text-text-secondary text-sm font-medium active:scale-95 transition-transform disabled:opacity-40"
-      >
-        <RotateCcw class="w-4 h-4" />
-        Foto Ulang
-      </button>
+      <!-- Retake and Copy Caption -->
+      <div class="flex gap-3">
+        <button
+          @click="$emit('retake')"
+          :disabled="isRecording"
+          class="flex-1 h-10 rounded-xl glass-1 flex items-center justify-center gap-2 text-text-secondary text-sm font-medium active:scale-95 transition-transform disabled:opacity-40"
+        >
+          <RotateCcw class="w-4 h-4" />
+          Foto Ulang
+        </button>
+
+        <!-- Copy Caption button -->
+        <button
+          @click="copyCaption"
+          :disabled="isRecording"
+          class="flex-1 h-10 rounded-xl border border-brand/50 bg-brand/10 flex items-center justify-center gap-2 text-brand text-sm font-medium active:scale-95 transition-all disabled:opacity-40"
+        >
+          <component :is="copiedCaption ? CheckCircle2 : Copy" class="w-4 h-4" />
+          {{ copiedCaption ? 'Tersalin!' : 'Copy Caption IG' }}
+        </button>
+      </div>
     </div>
   </div>
 </template>
