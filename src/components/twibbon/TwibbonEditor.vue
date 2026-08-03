@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
-import { Download, Film, Image, RotateCcw, Loader2, Move, Copy, CheckCircle2, Wand2 } from 'lucide-vue-next'
+import { Download, Film, Image, RotateCcw, Loader2, Move, Copy, CheckCircle2, Wand2, Pipette } from 'lucide-vue-next'
 import { useAuthStore } from '@/stores/authStore.js'
 
 const props = defineProps({
@@ -21,6 +21,9 @@ const recordingProgress = ref(0)
 const downloadingImage = ref(false)
 const copiedCaption = ref(false)
 const useChromaKey = ref(true)
+const isPickingColor = ref(false)
+const targetChromaColor = ref({ r: 0, g: 255, b: 0 }) // Bright green default
+const chromaTolerance = ref(80)
 
 const offCanvas = document.createElement('canvas')
 const offCtx = offCanvas.getContext('2d', { willReadFrequently: true })
@@ -52,19 +55,22 @@ function applyChromaKey(ctx, width, height) {
   const frame = ctx.getImageData(0, 0, width, height)
   const data = frame.data
   const l = data.length / 4
+  const target = targetChromaColor.value
+  const tol = chromaTolerance.value
 
   for (let i = 0; i < l; i++) {
     const r = data[i * 4 + 0]
     const g = data[i * 4 + 1]
     const b = data[i * 4 + 2]
 
-    if (g > 100 && g > r * 1.3 && g > b * 1.3) {
-      const maxRB = Math.max(r, b)
-      const diff = g - maxRB
+    const dist = Math.sqrt(
+      Math.pow(r - target.r, 2) + 
+      Math.pow(g - target.g, 2) + 
+      Math.pow(b - target.b, 2)
+    )
 
-      let alpha = 255 - (diff * 3)
-      if (alpha < 0) alpha = 0
-
+    if (dist < tol) {
+      let alpha = Math.min(255, Math.max(0, (dist / tol) * 255 * 1.5))
       data[i * 4 + 3] = alpha
     }
   }
@@ -106,7 +112,7 @@ function drawFrame() {
     const dw = vw * vScale
     const dh = vh * vScale
     
-    if (useChromaKey.value) {
+    if (useChromaKey.value && !isPickingColor.value) {
       const iw = Math.floor(dw)
       const ih = Math.floor(dh)
       if (offCanvas.width !== iw || offCanvas.height !== ih) {
@@ -138,6 +144,43 @@ function stopRenderLoop() {
 }
 
 // ===== Touch handlers for pinch-to-zoom & drag =====
+function onCanvasClick(e) {
+  if (!isPickingColor.value || !videoRef.value || !canvasRef.value) return
+
+  const rect = canvasRef.value.getBoundingClientRect()
+  // if touch event
+  const clientX = e.touches ? e.touches[0].clientX : e.clientX
+  const clientY = e.touches ? e.touches[0].clientY : e.clientY
+  
+  const x = clientX - rect.left
+  const y = clientY - rect.top
+  
+  const scaleX = SIZE / rect.width
+  const scaleY = SIZE / rect.height
+  const px = Math.floor(x * scaleX)
+  const py = Math.floor(y * scaleY)
+  
+  if (offCanvas.width > 0 && offCanvas.height > 0) {
+    const vw = videoRef.value.videoWidth
+    const vh = videoRef.value.videoHeight
+    const vScale = Math.max(SIZE / vw, SIZE / vh)
+    const dw = Math.floor(vw * vScale)
+    const dh = Math.floor(vh * vScale)
+    const offsetX = (SIZE - dw) / 2
+    const offsetY = (SIZE - dh) / 2
+    
+    const vx = px - offsetX
+    const vy = py - offsetY
+    
+    if (vx >= 0 && vx < dw && vy >= 0 && vy < dh) {
+      const pixel = offCtx.getImageData(vx, vy, 1, 1).data
+      targetChromaColor.value = { r: pixel[0], g: pixel[1], b: pixel[2] }
+    }
+  }
+  
+  isPickingColor.value = false
+}
+
 function onTouchStart(e) {
   if (e.touches.length === 1) {
     touchState.value.startX = e.touches[0].clientX - photoTransform.value.x
@@ -311,7 +354,8 @@ onBeforeUnmount(() => {
     <div class="flex-1 flex items-center justify-center px-4 pt-4">
       <div
         ref="containerRef"
-        class="relative w-[min(100%,55vh)] max-w-[400px] aspect-square rounded-2xl overflow-hidden shadow-2xl shadow-brand/20"
+        class="relative w-[min(100%,55vh)] max-w-[400px] aspect-square rounded-2xl overflow-hidden shadow-2xl shadow-brand/20 cursor-pointer"
+        @click="onCanvasClick"
         @touchstart.passive="onTouchStart"
         @touchmove="onTouchMove"
         @touchend.passive="onTouchEnd"
@@ -322,20 +366,44 @@ onBeforeUnmount(() => {
           class="w-full h-full"
         />
 
-        <!-- Chroma Key toggle overlay -->
-        <button
-          v-if="isPlaying && !isRecording"
-          @click="useChromaKey = !useChromaKey"
-          class="absolute top-4 right-4 z-10 w-10 h-10 rounded-full flex items-center justify-center transition-all"
-          :class="useChromaKey ? 'bg-brand text-white shadow-lg shadow-brand/30' : 'bg-black/50 text-white/70'"
-          title="Toggle Green Screen Removal"
+        <!-- Top Right Actions -->
+        <div class="absolute top-4 right-4 z-10 flex flex-col gap-2">
+          <!-- Chroma Key toggle -->
+          <button
+            v-if="isPlaying && !isRecording"
+            @click="useChromaKey = !useChromaKey"
+            class="w-10 h-10 rounded-full flex items-center justify-center transition-all"
+            :class="useChromaKey ? 'bg-brand text-white shadow-lg shadow-brand/30' : 'bg-black/50 text-white/70'"
+            title="Toggle Green Screen Removal"
+          >
+            <Wand2 class="w-5 h-5" />
+          </button>
+          
+          <!-- Pipette (Color Picker) -->
+          <button
+            v-if="isPlaying && !isRecording && useChromaKey"
+            @click="isPickingColor = !isPickingColor"
+            class="w-10 h-10 rounded-full flex items-center justify-center transition-all"
+            :class="isPickingColor ? 'bg-royal text-white shadow-lg shadow-royal/30' : 'bg-black/50 text-white/70'"
+            title="Pick Chroma Key Color"
+          >
+            <Pipette class="w-5 h-5" />
+          </button>
+        </div>
+
+        <!-- Picking color hint -->
+        <div
+          v-if="isPickingColor"
+          class="absolute inset-x-0 bottom-8 flex justify-center pointer-events-none z-20 animate-slide-up"
         >
-          <Wand2 class="w-5 h-5" />
-        </button>
+          <div class="bg-royal/90 rounded-full px-4 py-2 text-white text-xs font-medium shadow-lg backdrop-blur-sm">
+            Sentuh warna background yang ingin dihapus
+          </div>
+        </div>
 
         <!-- Drag hint overlay -->
         <div
-          v-if="isPlaying && !isRecording"
+          v-if="isPlaying && !isRecording && !isPickingColor"
           class="absolute inset-0 flex items-center justify-center pointer-events-none opacity-0 animate-fade-hint"
         >
           <div class="bg-black/50 rounded-full px-4 py-2 flex items-center gap-2">
