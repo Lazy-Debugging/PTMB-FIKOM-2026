@@ -23,7 +23,7 @@ const copiedCaption = ref(false)
 const useChromaKey = ref(true)
 const isPickingColor = ref(false)
 const targetChromaColor = ref({ r: 0, g: 255, b: 0 }) // Bright green default
-const chromaTolerance = ref(80)
+const chromaTolerance = ref(130)
 
 const offCanvas = document.createElement('canvas')
 const offCtx = offCanvas.getContext('2d', { willReadFrequently: true })
@@ -70,7 +70,20 @@ function applyChromaKey(ctx, width, height) {
     )
 
     if (dist < tol) {
-      let alpha = Math.min(255, Math.max(0, (dist / tol) * 255 * 1.5))
+      // More aggressive alpha removal to prevent green fringes
+      // If within 40% of tolerance, completely transparent. 
+      // Otherwise smoothly transition to opaque.
+      let alpha = 0
+      const threshold = tol * 0.4
+      if (dist > threshold) {
+        alpha = Math.min(255, ((dist - threshold) / (tol - threshold)) * 255)
+      }
+      
+      // Also reduce green channel in the fringe (spill suppression)
+      if (alpha > 0) {
+        data[i * 4 + 1] = Math.min(g, (r + b) / 2) // desaturate green
+      }
+
       data[i * 4 + 3] = alpha
     }
   }
