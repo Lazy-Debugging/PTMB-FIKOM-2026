@@ -157,11 +157,10 @@ function stopRenderLoop() {
 }
 
 // ===== Touch handlers for pinch-to-zoom & drag =====
-function onCanvasClick(e) {
+function updatePickedColor(e) {
   if (!isPickingColor.value || !videoRef.value || !canvasRef.value) return
 
   const rect = canvasRef.value.getBoundingClientRect()
-  // if touch event
   const clientX = e.touches ? e.touches[0].clientX : e.clientX
   const clientY = e.touches ? e.touches[0].clientY : e.clientY
   
@@ -190,11 +189,20 @@ function onCanvasClick(e) {
       targetChromaColor.value = { r: pixel[0], g: pixel[1], b: pixel[2] }
     }
   }
-  
-  isPickingColor.value = false
+}
+
+function onCanvasClick(e) {
+  if (isPickingColor.value) {
+    updatePickedColor(e)
+    isPickingColor.value = false
+  }
 }
 
 function onTouchStart(e) {
+  if (isPickingColor.value) {
+    updatePickedColor(e)
+    return
+  }
   if (e.touches.length === 1) {
     touchState.value.startX = e.touches[0].clientX - photoTransform.value.x
     touchState.value.startY = e.touches[0].clientY - photoTransform.value.y
@@ -209,6 +217,10 @@ function onTouchStart(e) {
 
 function onTouchMove(e) {
   e.preventDefault()
+  if (isPickingColor.value) {
+    updatePickedColor(e)
+    return
+  }
   if (e.touches.length === 1 && touchState.value.isDragging) {
     photoTransform.value.x = e.touches[0].clientX - touchState.value.startX
     photoTransform.value.y = e.touches[0].clientY - touchState.value.startY
@@ -222,6 +234,10 @@ function onTouchMove(e) {
 }
 
 function onTouchEnd() {
+  if (isPickingColor.value) {
+    isPickingColor.value = false
+    return
+  }
   touchState.value.isDragging = false
 }
 
@@ -404,13 +420,22 @@ onBeforeUnmount(() => {
           </button>
         </div>
 
+        <!-- Chroma Tolerance Slider -->
+        <div v-if="isPlaying && !isRecording && useChromaKey && !isPickingColor" class="absolute top-4 left-4 z-10 w-32 bg-black/50 p-2 rounded-xl backdrop-blur-sm shadow-xl">
+          <label class="text-[10px] text-white/80 font-medium mb-1 flex justify-between">
+            <span>Toleransi Hijau</span>
+            <span>{{ chromaTolerance }}</span>
+          </label>
+          <input type="range" v-model.number="chromaTolerance" min="20" max="250" class="w-full accent-brand" />
+        </div>
+
         <!-- Picking color hint -->
         <div
           v-if="isPickingColor"
           class="absolute inset-x-0 bottom-8 flex justify-center pointer-events-none z-20 animate-slide-up"
         >
-          <div class="bg-royal/90 rounded-full px-4 py-2 text-white text-xs font-medium shadow-lg backdrop-blur-sm">
-            Sentuh warna background yang ingin dihapus
+          <div class="bg-royal/90 rounded-full px-4 py-2 text-white text-xs font-medium shadow-lg backdrop-blur-sm text-center leading-tight">
+            Sentuh & geser pada warna background <br/> yang ingin dihapus
           </div>
         </div>
 
