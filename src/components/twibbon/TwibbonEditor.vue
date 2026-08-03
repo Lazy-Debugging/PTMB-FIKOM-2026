@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
-import { Download, Film, Image, RotateCcw, Loader2, Move, Copy, CheckCircle2 } from 'lucide-vue-next'
+import { Download, Film, Image, RotateCcw, Loader2, Move, Copy, CheckCircle2, Wand2 } from 'lucide-vue-next'
 import { useAuthStore } from '@/stores/authStore.js'
 
 const props = defineProps({
@@ -20,6 +20,10 @@ const isRecording = ref(false)
 const recordingProgress = ref(0)
 const downloadingImage = ref(false)
 const copiedCaption = ref(false)
+const useChromaKey = ref(true)
+
+const offCanvas = document.createElement('canvas')
+const offCtx = offCanvas.getContext('2d', { willReadFrequently: true })
 
 // Dynamic caption loaded from settings
 const captionText = ref(`Halo! Saya siap mengikuti PTMB FIKOM SCU 2026! 🚀✨\n\n#PTMBFIKOM2026 #FIKOMSCU #MabaFIKOM2026`)
@@ -42,6 +46,29 @@ function loadPhoto() {
     }
     img.src = props.photoUrl
   })
+}
+
+function applyChromaKey(ctx, width, height) {
+  const frame = ctx.getImageData(0, 0, width, height)
+  const data = frame.data
+  const l = data.length / 4
+
+  for (let i = 0; i < l; i++) {
+    const r = data[i * 4 + 0]
+    const g = data[i * 4 + 1]
+    const b = data[i * 4 + 2]
+
+    if (g > 100 && g > r * 1.3 && g > b * 1.3) {
+      const maxRB = Math.max(r, b)
+      const diff = g - maxRB
+
+      let alpha = 255 - (diff * 3)
+      if (alpha < 0) alpha = 0
+
+      data[i * 4 + 3] = alpha
+    }
+  }
+  ctx.putImageData(frame, 0, 0)
 }
 
 function drawFrame() {
@@ -78,7 +105,21 @@ function drawFrame() {
     const vScale = Math.max(SIZE / vw, SIZE / vh)
     const dw = vw * vScale
     const dh = vh * vScale
-    ctx.drawImage(video, (SIZE - dw) / 2, (SIZE - dh) / 2, dw, dh)
+    
+    if (useChromaKey.value) {
+      const iw = Math.floor(dw)
+      const ih = Math.floor(dh)
+      if (offCanvas.width !== iw || offCanvas.height !== ih) {
+        offCanvas.width = iw
+        offCanvas.height = ih
+      }
+      offCtx.clearRect(0, 0, iw, ih)
+      offCtx.drawImage(video, 0, 0, iw, ih)
+      applyChromaKey(offCtx, iw, ih)
+      ctx.drawImage(offCanvas, (SIZE - iw) / 2, (SIZE - ih) / 2)
+    } else {
+      ctx.drawImage(video, (SIZE - dw) / 2, (SIZE - dh) / 2, dw, dh)
+    }
   }
 
   animFrame = requestAnimationFrame(drawFrame)
@@ -280,6 +321,17 @@ onBeforeUnmount(() => {
           ref="canvasRef"
           class="w-full h-full"
         />
+
+        <!-- Chroma Key toggle overlay -->
+        <button
+          v-if="isPlaying && !isRecording"
+          @click="useChromaKey = !useChromaKey"
+          class="absolute top-4 right-4 z-10 w-10 h-10 rounded-full flex items-center justify-center transition-all"
+          :class="useChromaKey ? 'bg-brand text-white shadow-lg shadow-brand/30' : 'bg-black/50 text-white/70'"
+          title="Toggle Green Screen Removal"
+        >
+          <Wand2 class="w-5 h-5" />
+        </button>
 
         <!-- Drag hint overlay -->
         <div

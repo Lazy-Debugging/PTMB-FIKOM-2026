@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
-import { Camera, SwitchCamera, X } from 'lucide-vue-next'
+import { Camera, SwitchCamera, X, Image } from 'lucide-vue-next'
 
 const props = defineProps({
   activeFilter: { type: String, default: 'none' },
@@ -93,6 +93,22 @@ function capture() {
   emit('capture', dataUrl)
 }
 
+function openGallery() {
+  const input = document.createElement('input')
+  input.type = 'file'
+  input.accept = 'image/*'
+  input.onchange = (e) => {
+    const file = e.target.files[0]
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = (event) => {
+      emit('capture', event.target.result)
+    }
+    reader.readAsDataURL(file)
+  }
+  input.click()
+}
+
 onMounted(() => {
   startCamera()
 })
@@ -143,8 +159,13 @@ onBeforeUnmount(() => {
     <div 
       class="shrink-0 flex items-center justify-center gap-8 pb-[calc(32px+env(safe-area-inset-bottom))] pt-4 px-6 landscape:flex-col landscape:h-full landscape:w-32 landscape:pb-[env(safe-area-inset-bottom)] landscape:pr-[calc(32px+env(safe-area-inset-right))] landscape:pt-0"
     >
-      <!-- Spacer -->
-      <div class="w-12" />
+      <!-- Gallery Upload -->
+      <button
+        @click="openGallery"
+        class="w-12 h-12 rounded-full bg-white/15 flex items-center justify-center active:scale-90 transition-transform"
+      >
+        <Image class="w-5 h-5 text-white" />
+      </button>
 
       <!-- Capture button -->
       <button
