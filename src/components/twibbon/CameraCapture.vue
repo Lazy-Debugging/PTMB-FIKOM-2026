@@ -56,6 +56,12 @@ function drawArOverlay() {
   
   const video = videoRef.value
   const canvas = arCanvasRef.value
+  
+  if (video.readyState < 2 || video.videoWidth === 0) {
+    arAnimFrame = requestAnimationFrame(drawArOverlay)
+    return
+  }
+
   const ctx = canvas.getContext('2d')
   
   if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
@@ -66,34 +72,38 @@ function drawArOverlay() {
   let startTimeMs = performance.now()
   if (lastVideoTime !== video.currentTime) {
     lastVideoTime = video.currentTime
-    const results = faceLandmarker.detectForVideo(video, startTimeMs)
-    
-    ctx.clearRect(0, 0, canvas.width, canvas.height)
-    
-    if (results.faceLandmarks && results.faceLandmarks.length > 0 && filterImage) {
-      const landmarks = results.faceLandmarks[0]
-      const forehead = landmarks[10] // Top of head
-      const leftEar = landmarks[234] // Left edge
-      const rightEar = landmarks[454] // Right edge
-      const leftEye = landmarks[33]
-      const rightEye = landmarks[263]
+    try {
+      const results = faceLandmarker.detectForVideo(video, startTimeMs)
       
-      const faceWidth = Math.sqrt(Math.pow(rightEar.x - leftEar.x, 2) + Math.pow(rightEar.y - leftEar.y, 2)) * canvas.width
+      ctx.clearRect(0, 0, canvas.width, canvas.height)
       
-      let angle = Math.atan2(rightEye.y - leftEye.y, rightEye.x - leftEye.x)
-      
-      const assetWidth = faceWidth * 0.7 // "lebih kecil"
-      const aspect = filterImage.height / filterImage.width
-      const assetHeight = assetWidth * aspect
-      
-      const x = forehead.x * canvas.width
-      const y = forehead.y * canvas.height - (assetHeight * 0.5) // "diatas dahi"
-      
-      ctx.save()
-      ctx.translate(x, y)
-      ctx.rotate(angle)
-      ctx.drawImage(filterImage, -assetWidth/2, -assetHeight/2, assetWidth, assetHeight)
-      ctx.restore()
+      if (results.faceLandmarks && results.faceLandmarks.length > 0 && filterImage) {
+        const landmarks = results.faceLandmarks[0]
+        const forehead = landmarks[10] // Top of head
+        const leftEar = landmarks[234] // Left edge
+        const rightEar = landmarks[454] // Right edge
+        const leftEye = landmarks[33]
+        const rightEye = landmarks[263]
+        
+        const faceWidth = Math.sqrt(Math.pow(rightEar.x - leftEar.x, 2) + Math.pow(rightEar.y - leftEar.y, 2)) * canvas.width
+        
+        let angle = Math.atan2(rightEye.y - leftEye.y, rightEye.x - leftEye.x)
+        
+        const assetWidth = faceWidth * 0.7 // "lebih kecil"
+        const aspect = filterImage.height / filterImage.width
+        const assetHeight = assetWidth * aspect
+        
+        const x = forehead.x * canvas.width
+        const y = forehead.y * canvas.height - (assetHeight * 0.5) // "diatas dahi"
+        
+        ctx.save()
+        ctx.translate(x, y)
+        ctx.rotate(angle)
+        ctx.drawImage(filterImage, -assetWidth/2, -assetHeight/2, assetWidth, assetHeight)
+        ctx.restore()
+      }
+    } catch (e) {
+      console.warn("AR detect error (probably camera switching):", e)
     }
   }
   
