@@ -47,7 +47,7 @@ twibbonRoutes.get('/filters', requireAuth, async (c) => {
 
   let query = supabase
     .from('twibbon_filters')
-    .select('id, name, css_filter, overlay_url, target_role, target_group_id, is_active')
+    .select('id, name, css_filter, overlay_url, target_role, target_group_id, is_active, ar_placement, ar_scale')
     .eq('is_active', true)
 
   if (user.role === 'participant') {
