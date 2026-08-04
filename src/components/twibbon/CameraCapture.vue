@@ -4,10 +4,10 @@ import { Camera, SwitchCamera, X, Image, Sparkles, Loader2 } from 'lucide-vue-ne
 import { FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision'
 
 const props = defineProps({
-  activeFilter: { type: String, default: 'none' },
+  activeFilter: { type: Object, default: () => ({ cssFilter: 'none' }) },
 })
 
-const emit = defineEmits(['capture', 'close'])
+const emit = defineEmits(['capture', 'close', 'toggle-filters'])
 
 const videoRef = ref(null)
 const canvasRef = ref(null)
@@ -41,15 +41,36 @@ async function initFaceTracking() {
       runningMode: "VIDEO",
       numFaces: 1
     })
-    
-    filterImage = new window.Image()
-    filterImage.src = '/KONKES.png'
   } catch(e) {
     console.error("Failed to load AR:", e)
   } finally {
     isArLoading.value = false
   }
 }
+
+watch(() => props.activeFilter, async (newFilter) => {
+  if (newFilter?.overlayUrl) {
+    if (!faceLandmarker) {
+      await initFaceTracking()
+    }
+    isArEnabled.value = true
+    filterImage = new window.Image()
+    filterImage.crossOrigin = 'anonymous'
+    filterImage.onload = () => {
+      if (!arAnimFrame) drawArOverlay()
+    }
+    filterImage.src = newFilter.overlayUrl
+  } else {
+    isArEnabled.value = false
+    if (arAnimFrame) {
+      cancelAnimationFrame(arAnimFrame)
+      arAnimFrame = null
+    }
+    if (arCanvasRef.value) {
+       arCanvasRef.value.getContext('2d').clearRect(0,0, arCanvasRef.value.width, arCanvasRef.value.height)
+    }
+  }
+}, { deep: true, immediate: true })
 
 function drawArOverlay() {
   if (!isArEnabled.value || !faceLandmarker || !videoRef.value || !arCanvasRef.value) return
@@ -77,31 +98,53 @@ function drawArOverlay() {
       
       ctx.clearRect(0, 0, canvas.width, canvas.height)
       
-      if (results.faceLandmarks && results.faceLandmarks.length > 0 && filterImage) {
-        const landmarks = results.faceLandmarks[0]
-        const forehead = landmarks[10] // Top of head
-        const leftEar = landmarks[234] // Left edge
-        const rightEar = landmarks[454] // Right edge
-        const leftEye = landmarks[33]
-        const rightEye = landmarks[263]
-        
-        const faceWidth = Math.sqrt(Math.pow(rightEar.x - leftEar.x, 2) + Math.pow(rightEar.y - leftEar.y, 2)) * canvas.width
-        
-        let angle = Math.atan2(rightEye.y - leftEye.y, rightEye.x - leftEye.x)
-        
-        const assetWidth = faceWidth * 0.7 // "lebih kecil"
-        const aspect = filterImage.height / filterImage.width
-        const assetHeight = assetWidth * aspect
-        
-        const x = forehead.x * canvas.width
-        const y = forehead.y * canvas.height - (assetHeight * 0.5) // "diatas dahi"
-        
-        ctx.save()
-        ctx.translate(x, y)
-        ctx.rotate(angle)
-        ctx.drawImage(filterImage, -assetWidth/2, -assetHeight/2, assetWidth, assetHeight)
-        ctx.restore()
-      }
+        if (results.faceLandmarks && results.faceLandmarks.length > 0 && filterImage) {
+          const landmarks = results.faceLandmarks[0]
+          
+          const leftEar = landmarks[234]
+          const rightEar = landmarks[454]
+          const leftEye = landmarks[33]
+          const rightEye = landmarks[263]
+          
+          const faceWidth = Math.sqrt(Math.pow(rightEar.x - leftEar.x, 2) + Math.pow(rightEar.y - leftEar.y, 2)) * canvas.width
+          let angle = Math.atan2(rightEye.y - leftEye.y, rightEye.x - leftEye.x)
+          
+          const scale = props.activeFilter?.arScale || 1.0
+          const placement = props.activeFilter?.arPlacement || 'forehead'
+          
+          const assetWidth = faceWidth * scale
+          const aspect = filterImage.height / filterImage.width
+          const assetHeight = assetWidth * aspect
+          
+          let x = 0, y = 0
+          if (placement === 'forehead') {
+            const forehead = landmarks[10]
+            x = forehead.x * canvas.width
+            y = forehead.y * canvas.height - (assetHeight * 0.5)
+          } else if (placement === 'eyes') {
+            const noseBridge = landmarks[168]
+            x = noseBridge.x * canvas.width
+            y = noseBridge.y * canvas.height
+          } else if (placement === 'nose') {
+            const noseTip = landmarks[4]
+            x = noseTip.x * canvas.width
+            y = noseTip.y * canvas.height
+          } else if (placement === 'mouth') {
+            const upperLip = landmarks[13]
+            x = upperLip.x * canvas.width
+            y = upperLip.y * canvas.height
+          } else if (placement === 'full_face') {
+            const noseTip = landmarks[1]
+            x = noseTip.x * canvas.width
+            y = noseTip.y * canvas.height
+          }
+          
+          ctx.save()
+          ctx.translate(x, y)
+          ctx.rotate(angle)
+          ctx.drawImage(filterImage, -assetWidth/2, -assetHeight/2, assetWidth, assetHeight)
+          ctx.restore()
+        }
     } catch (e) {
       console.warn("AR detect error (probably camera switching):", e)
     }
@@ -110,19 +153,6 @@ function drawArOverlay() {
   arAnimFrame = requestAnimationFrame(drawArOverlay)
 }
 
-async function toggleAr() {
-  if (!isArEnabled.value) {
-    if (!faceLandmarker) await initFaceTracking()
-    isArEnabled.value = true
-    drawArOverlay()
-  } else {
-    isArEnabled.value = false
-    if (arAnimFrame) cancelAnimationFrame(arAnimFrame)
-    if (arCanvasRef.value) {
-       arCanvasRef.value.getContext('2d').clearRect(0,0, arCanvasRef.value.width, arCanvasRef.value.height)
-    }
-  }
-}
 
 async function startCamera() {
   error.value = null
@@ -291,11 +321,10 @@ onBeforeUnmount(() => {
         <Image class="w-5 h-5 text-white" />
       </button>
 
-      <!-- Toggle AR Filter -->
+      <!-- Toggle Filters (AR & Color) -->
       <button
-        @click="toggleAr"
-        class="w-12 h-12 rounded-full flex items-center justify-center active:scale-90 transition-all relative overflow-hidden"
-        :class="isArEnabled ? 'bg-brand' : 'bg-white/15'"
+        @click="$emit('toggle-filters')"
+        class="w-12 h-12 rounded-full flex items-center justify-center active:scale-90 transition-all relative overflow-hidden bg-white/15"
       >
         <Sparkles class="w-5 h-5 text-white" />
         <div v-if="isArLoading" class="absolute inset-0 flex items-center justify-center bg-black/50">

@@ -200,6 +200,8 @@ twibbonAdminRoutes.get('/filters', requireAdmin, async (c) => {
     name: f.name,
     cssFilter: f.css_filter,
     overlayUrl: f.overlay_url,
+    arPlacement: f.ar_placement,
+    arScale: f.ar_scale,
     targetRole: f.target_role,
     targetGroupId: f.target_group_id,
     targetGroupName: f.groups?.name || null,
@@ -214,6 +216,8 @@ twibbonAdminRoutes.post('/filters', requireAdmin, async (c) => {
     name?: string
     cssFilter?: string
     overlayUrl?: string
+    arPlacement?: string
+    arScale?: number
     targetRole?: string
     targetGroupId?: string
   }>()
@@ -227,6 +231,8 @@ twibbonAdminRoutes.post('/filters', requireAdmin, async (c) => {
       name,
       css_filter: body.cssFilter?.trim() || 'none',
       overlay_url: body.overlayUrl?.trim() || null,
+      ar_placement: body.arPlacement?.trim() || 'forehead',
+      ar_scale: body.arScale || 1.0,
       target_role: body.targetRole || 'all',
       target_group_id: body.targetGroupId || null,
       is_active: true,
@@ -245,6 +251,8 @@ twibbonAdminRoutes.put('/filters/:id', requireAdmin, async (c) => {
     name?: string
     cssFilter?: string
     overlayUrl?: string | null
+    arPlacement?: string
+    arScale?: number
     targetRole?: string
     targetGroupId?: string | null
     isActive?: boolean
@@ -254,6 +262,8 @@ twibbonAdminRoutes.put('/filters/:id', requireAdmin, async (c) => {
   if (body.name !== undefined) updates.name = body.name.trim()
   if (body.cssFilter !== undefined) updates.css_filter = body.cssFilter.trim()
   if (body.overlayUrl !== undefined) updates.overlay_url = body.overlayUrl?.trim() || null
+  if (body.arPlacement !== undefined) updates.ar_placement = body.arPlacement.trim()
+  if (body.arScale !== undefined) updates.ar_scale = body.arScale
   if (body.targetRole !== undefined) updates.target_role = body.targetRole
   if (body.targetGroupId !== undefined) updates.target_group_id = body.targetGroupId || null
   if (body.isActive !== undefined) updates.is_active = body.isActive

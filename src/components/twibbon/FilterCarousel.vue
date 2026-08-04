@@ -18,7 +18,7 @@ const allFilters = computed(() => [
 
 function select(filter) {
   selectedId.value = filter.id
-  emit('select', filter.cssFilter)
+  emit('select', filter)
 }
 
 // Default to "Original"

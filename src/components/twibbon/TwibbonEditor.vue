@@ -6,7 +6,7 @@ import { useAuthStore } from '@/stores/authStore.js'
 const props = defineProps({
   photoUrl: { type: String, required: true },
   frameVideoUrl: { type: String, required: true },
-  activeFilter: { type: String, default: 'none' }
+  activeFilter: { type: Object, default: () => ({ cssFilter: 'none' }) }
 })
 
 const emit = defineEmits(['retake'])
@@ -101,8 +101,8 @@ function drawFrame() {
 
   // Draw photo with transform + filter
   ctx.save()
-  if (props.activeFilter && props.activeFilter !== 'none') {
-    ctx.filter = props.activeFilter
+  if (props.activeFilter?.cssFilter && props.activeFilter.cssFilter !== 'none') {
+    ctx.filter = props.activeFilter.cssFilter
   }
 
   const t = photoTransform.value
