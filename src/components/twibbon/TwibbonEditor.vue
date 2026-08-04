@@ -276,12 +276,14 @@ async function downloadVideo() {
   const stream = canvas.captureStream(30) // 30fps
   const chunks = []
 
-  // Try mp4 first (some browsers), then webm
-  const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
-    ? 'video/webm;codecs=vp9'
-    : MediaRecorder.isTypeSupported('video/webm')
-    ? 'video/webm'
-    : 'video/mp4'
+  // Try mp4 first, fallback to webm
+  let mimeType = 'video/mp4'
+  if (!MediaRecorder.isTypeSupported(mimeType)) {
+    mimeType = 'video/webm;codecs=vp9'
+    if (!MediaRecorder.isTypeSupported(mimeType)) {
+      mimeType = 'video/webm'
+    }
+  }
 
   const recorder = new MediaRecorder(stream, {
     mimeType,
@@ -297,7 +299,7 @@ async function downloadVideo() {
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    const ext = mimeType.includes('mp4') ? 'mp4' : 'webm'
+    const ext = 'mp4' // Force mp4 extension as requested
     a.download = `twibbon_ptmb_${Date.now()}.${ext}`
     a.click()
     URL.revokeObjectURL(url)
@@ -420,14 +422,7 @@ onBeforeUnmount(() => {
           </button>
         </div>
 
-        <!-- Chroma Tolerance Slider -->
-        <div v-if="isPlaying && !isRecording && useChromaKey && !isPickingColor" class="absolute top-4 left-4 z-10 w-32 bg-black/50 p-2 rounded-xl backdrop-blur-sm shadow-xl">
-          <label class="text-[10px] text-white/80 font-medium mb-1 flex justify-between">
-            <span>Toleransi Hijau</span>
-            <span>{{ chromaTolerance }}</span>
-          </label>
-          <input type="range" v-model.number="chromaTolerance" min="20" max="250" class="w-full accent-brand" />
-        </div>
+
 
         <!-- Picking color hint -->
         <div
@@ -519,6 +514,15 @@ onBeforeUnmount(() => {
           {{ copiedCaption ? 'Tersalin!' : 'Copy Caption IG' }}
         </button>
       </div>
+
+      <!-- Chroma Tolerance Slider (Moved to bottom) -->
+      <div v-if="isPlaying && !isRecording && useChromaKey && !isPickingColor" class="w-full bg-white/5 border border-white/10 p-4 rounded-xl backdrop-blur-sm animate-fade-in">
+        <label class="text-xs text-white/80 font-medium mb-3 flex justify-between">
+          <span>Toleransi Penghapus Greenscreen</span>
+          <span>{{ chromaTolerance }}</span>
+        </label>
+        <input type="range" v-model.number="chromaTolerance" min="20" max="250" class="w-full accent-brand" />
+      </div>
     </div>
   </div>
 </template>
@@ -528,7 +532,11 @@ onBeforeUnmount(() => {
   0%, 70% { opacity: 0.8; }
   100% { opacity: 0; }
 }
-.animate-fade-hint {
-  animation: fadeHint 3s ease-out forwards;
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-fade-in {
+  animation: fadeIn 0.3s ease-out forwards;
 }
 </style>
