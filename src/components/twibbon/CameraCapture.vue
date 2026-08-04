@@ -1,6 +1,7 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
-import { Camera, SwitchCamera, X, Image } from 'lucide-vue-next'
+import { Camera, SwitchCamera, X, Image, Sparkles, Loader2 } from 'lucide-vue-next'
+import { FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision'
 
 const props = defineProps({
   activeFilter: { type: String, default: 'none' },
@@ -14,6 +15,104 @@ const stream = ref(null)
 const facingMode = ref('user') // 'user' = front, 'environment' = back
 const isReady = ref(false)
 const error = ref(null)
+
+const arCanvasRef = ref(null)
+const isArEnabled = ref(false)
+const isArLoading = ref(false)
+
+let faceLandmarker = null
+let arAnimFrame = null
+let lastVideoTime = -1
+let filterImage = null
+
+async function initFaceTracking() {
+  if (faceLandmarker) return
+  isArLoading.value = true
+  try {
+    const vision = await FilesetResolver.forVisionTasks(
+      "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/wasm"
+    )
+    faceLandmarker = await FaceLandmarker.createFromOptions(vision, {
+      baseOptions: {
+        modelAssetPath: `https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task`,
+        delegate: "GPU"
+      },
+      outputFaceBlendshapes: false,
+      runningMode: "VIDEO",
+      numFaces: 1
+    })
+    
+    filterImage = new window.Image()
+    filterImage.src = '/KONKES.png'
+  } catch(e) {
+    console.error("Failed to load AR:", e)
+  } finally {
+    isArLoading.value = false
+  }
+}
+
+function drawArOverlay() {
+  if (!isArEnabled.value || !faceLandmarker || !videoRef.value || !arCanvasRef.value) return
+  
+  const video = videoRef.value
+  const canvas = arCanvasRef.value
+  const ctx = canvas.getContext('2d')
+  
+  if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
+    canvas.width = video.videoWidth
+    canvas.height = video.videoHeight
+  }
+  
+  let startTimeMs = performance.now()
+  if (lastVideoTime !== video.currentTime) {
+    lastVideoTime = video.currentTime
+    const results = faceLandmarker.detectForVideo(video, startTimeMs)
+    
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
+    
+    if (results.faceLandmarks && results.faceLandmarks.length > 0 && filterImage) {
+      const landmarks = results.faceLandmarks[0]
+      const forehead = landmarks[10] // Top of head
+      const leftEar = landmarks[234] // Left edge
+      const rightEar = landmarks[454] // Right edge
+      const leftEye = landmarks[33]
+      const rightEye = landmarks[263]
+      
+      const faceWidth = Math.sqrt(Math.pow(rightEar.x - leftEar.x, 2) + Math.pow(rightEar.y - leftEar.y, 2)) * canvas.width
+      
+      let angle = Math.atan2(rightEye.y - leftEye.y, rightEye.x - leftEye.x)
+      
+      const assetWidth = faceWidth * 0.7 // "lebih kecil"
+      const aspect = filterImage.height / filterImage.width
+      const assetHeight = assetWidth * aspect
+      
+      const x = forehead.x * canvas.width
+      const y = forehead.y * canvas.height - (assetHeight * 0.5) // "diatas dahi"
+      
+      ctx.save()
+      ctx.translate(x, y)
+      ctx.rotate(angle)
+      ctx.drawImage(filterImage, -assetWidth/2, -assetHeight/2, assetWidth, assetHeight)
+      ctx.restore()
+    }
+  }
+  
+  arAnimFrame = requestAnimationFrame(drawArOverlay)
+}
+
+async function toggleAr() {
+  if (!isArEnabled.value) {
+    if (!faceLandmarker) await initFaceTracking()
+    isArEnabled.value = true
+    drawArOverlay()
+  } else {
+    isArEnabled.value = false
+    if (arAnimFrame) cancelAnimationFrame(arAnimFrame)
+    if (arCanvasRef.value) {
+       arCanvasRef.value.getContext('2d').clearRect(0,0, arCanvasRef.value.width, arCanvasRef.value.height)
+    }
+  }
+}
 
 async function startCamera() {
   error.value = null
@@ -85,6 +184,10 @@ function capture() {
   }
 
   ctx.drawImage(video, sx, sy, cropSize, cropSize, 0, 0, size, size)
+  
+  if (isArEnabled.value && arCanvasRef.value) {
+    ctx.drawImage(arCanvasRef.value, sx, sy, cropSize, cropSize, 0, 0, size, size)
+  }
 
   // Reset transforms
   ctx.setTransform(1, 0, 0, 1, 0, 0)
@@ -117,6 +220,10 @@ onBeforeUnmount(() => {
   if (stream.value) {
     stream.value.getTracks().forEach(t => t.stop())
   }
+  if (arAnimFrame) cancelAnimationFrame(arAnimFrame)
+  if (faceLandmarker) {
+    faceLandmarker.close()
+  }
 })
 </script>
 
@@ -144,6 +251,13 @@ onBeforeUnmount(() => {
           :class="facingMode === 'user' ? 'mirror' : ''"
           :style="{ filter: activeFilter && activeFilter !== 'none' ? activeFilter : 'none' }"
         />
+        
+        <!-- AR Overlay Canvas -->
+        <canvas
+          ref="arCanvasRef"
+          class="absolute inset-0 w-full h-full object-cover pointer-events-none z-10"
+          :class="facingMode === 'user' ? 'mirror' : ''"
+        />
 
         <!-- Error state -->
         <div v-if="error" class="absolute inset-0 flex items-center justify-center bg-black/80 z-20 px-8">
@@ -157,7 +271,7 @@ onBeforeUnmount(() => {
 
     <!-- Bottom/Side controls -->
     <div 
-      class="shrink-0 flex items-center justify-center gap-8 pb-[calc(32px+env(safe-area-inset-bottom))] pt-4 px-6 landscape:flex-col landscape:h-full landscape:w-32 landscape:pb-[env(safe-area-inset-bottom)] landscape:pr-[calc(32px+env(safe-area-inset-right))] landscape:pt-0"
+      class="shrink-0 flex items-center justify-center gap-6 pb-[calc(32px+env(safe-area-inset-bottom))] pt-4 px-6 landscape:flex-col landscape:h-full landscape:w-32 landscape:pb-[env(safe-area-inset-bottom)] landscape:pr-[calc(32px+env(safe-area-inset-right))] landscape:pt-0"
     >
       <!-- Gallery Upload -->
       <button
@@ -165,6 +279,18 @@ onBeforeUnmount(() => {
         class="w-12 h-12 rounded-full bg-white/15 flex items-center justify-center active:scale-90 transition-transform"
       >
         <Image class="w-5 h-5 text-white" />
+      </button>
+
+      <!-- Toggle AR Filter -->
+      <button
+        @click="toggleAr"
+        class="w-12 h-12 rounded-full flex items-center justify-center active:scale-90 transition-all relative overflow-hidden"
+        :class="isArEnabled ? 'bg-brand' : 'bg-white/15'"
+      >
+        <Sparkles class="w-5 h-5 text-white" />
+        <div v-if="isArLoading" class="absolute inset-0 flex items-center justify-center bg-black/50">
+          <Loader2 class="w-4 h-4 text-white animate-spin" />
+        </div>
       </button>
 
       <!-- Capture button -->
