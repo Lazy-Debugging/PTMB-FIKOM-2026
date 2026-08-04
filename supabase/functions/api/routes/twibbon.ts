@@ -67,6 +67,8 @@ twibbonRoutes.get('/filters', requireAuth, async (c) => {
     name: f.name,
     cssFilter: f.css_filter,
     overlayUrl: f.overlay_url,
+    arPlacement: f.ar_placement,
+    arScale: f.ar_scale,
     targetRole: f.target_role,
     targetGroupId: f.target_group_id,
   })))

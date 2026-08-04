@@ -2,13 +2,16 @@
 import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import { Camera, SwitchCamera, X, Image, Sparkles, Loader2 } from 'lucide-vue-next'
 import { FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision'
+import FilterCarousel from './FilterCarousel.vue'
 
 const props = defineProps({
   activeFilter: { type: Object, default: () => ({ cssFilter: 'none' }) },
+  filters: { type: Array, default: () => [] }
 })
 
-const emit = defineEmits(['capture', 'close', 'toggle-filters'])
+const emit = defineEmits(['capture', 'close', 'select-filter', 'toggle-filters'])
 
+const showCarousel = ref(false)
 const videoRef = ref(null)
 const canvasRef = ref(null)
 const stream = ref(null)
@@ -309,6 +312,15 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
+    <!-- Filter Carousel Layer -->
+    <div v-if="showCarousel && filters.length > 0" class="absolute bottom-[112px] left-0 right-0 z-[60] pb-[env(safe-area-inset-bottom)]">
+      <FilterCarousel
+        :filters="filters"
+        :photo-url="null"
+        @select="emit('select-filter', $event)"
+      />
+    </div>
+
     <!-- Bottom/Side controls -->
     <div 
       class="shrink-0 flex items-center justify-center gap-6 pb-[calc(32px+env(safe-area-inset-bottom))] pt-4 px-6 landscape:flex-col landscape:h-full landscape:w-32 landscape:pb-[env(safe-area-inset-bottom)] landscape:pr-[calc(32px+env(safe-area-inset-right))] landscape:pt-0"
@@ -323,8 +335,9 @@ onBeforeUnmount(() => {
 
       <!-- Toggle Filters (AR & Color) -->
       <button
-        @click="$emit('toggle-filters')"
-        class="w-12 h-12 rounded-full flex items-center justify-center active:scale-90 transition-all relative overflow-hidden bg-white/15"
+        @click="showCarousel = !showCarousel"
+        class="w-12 h-12 rounded-full flex items-center justify-center active:scale-90 transition-all relative overflow-hidden z-50"
+        :class="showCarousel ? 'bg-brand' : 'bg-white/15'"
       >
         <Sparkles class="w-5 h-5 text-white" />
         <div v-if="isArLoading" class="absolute inset-0 flex items-center justify-center bg-black/50">

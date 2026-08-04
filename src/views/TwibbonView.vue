@@ -146,20 +146,11 @@ onMounted(() => {
     <template v-if="state === 'camera'">
       <CameraCapture
         :active-filter="activeFilter"
+        :filters="filters"
         @capture="onCapture"
         @close="onCloseCamera"
-        @toggle-filters="showCarousel = !showCarousel"
+        @select-filter="onFilterSelect"
       />
-      <!-- Filter carousel overlaid on camera bottom -->
-      <Teleport to="body">
-        <div v-if="filters.length && showCarousel" class="fixed bottom-28 left-0 right-0 z-[110]" style="bottom: calc(112px + env(safe-area-inset-bottom))">
-          <FilterCarousel
-            :filters="filters"
-            :photo-url="null"
-            @select="onFilterSelect"
-          />
-        </div>
-      </Teleport>
     </template>
 
     <!-- EDITOR STATE -->
