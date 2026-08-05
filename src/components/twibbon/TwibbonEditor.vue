@@ -39,6 +39,37 @@ const SIZE = 1080
 let animFrame = null
 let photoImg = null
 
+let audioCtx = null
+let audioDestNode = null
+let audioSourceNode = null
+
+function getAudioStreamFromVideo(video) {
+  try {
+    const AudioContext = window.AudioContext || window.webkitAudioContext
+    if (!AudioContext) return null
+
+    if (!audioCtx) {
+      audioCtx = new AudioContext()
+      audioSourceNode = audioCtx.createMediaElementSource(video)
+      audioDestNode = audioCtx.createMediaStreamDestination()
+      
+      // Connect to destination (recording)
+      audioSourceNode.connect(audioDestNode)
+      // Connect to speakers so it's still audible
+      audioSourceNode.connect(audioCtx.destination)
+    }
+
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume()
+    }
+    
+    return audioDestNode.stream
+  } catch (e) {
+    console.warn("Web Audio setup failed:", e)
+    return null
+  }
+}
+
 function loadPhoto() {
   return new Promise((resolve) => {
     const img = new window.Image()
@@ -278,12 +309,24 @@ async function downloadVideo() {
   
   // Try to get audio from the video element and merge it
   try {
-    const videoStream = video.captureStream ? video.captureStream() : video.mozCaptureStream ? video.mozCaptureStream() : null;
-    if (videoStream) {
-      const audioTracks = videoStream.getAudioTracks();
-      if (audioTracks.length > 0) {
-        tracks.push(audioTracks[0]);
+    let audioTrack = null
+    
+    // Try Web Audio API first (most reliable for extracting audio on mobile/iOS)
+    const webAudioStream = getAudioStreamFromVideo(video)
+    if (webAudioStream && webAudioStream.getAudioTracks().length > 0) {
+      audioTrack = webAudioStream.getAudioTracks()[0]
+    }
+
+    // Fallback to captureStream
+    if (!audioTrack) {
+      const videoStream = video.captureStream ? video.captureStream() : video.mozCaptureStream ? video.mozCaptureStream() : null;
+      if (videoStream && videoStream.getAudioTracks().length > 0) {
+        audioTrack = videoStream.getAudioTracks()[0]
       }
+    }
+
+    if (audioTrack) {
+      tracks.push(audioTrack)
     }
   } catch (e) {
     console.warn("Could not capture audio from video:", e);
