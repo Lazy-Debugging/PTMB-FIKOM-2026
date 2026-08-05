@@ -426,19 +426,22 @@ onBeforeUnmount(() => {
       </div>
 
       <!-- Video Intro -->
-      <div
-        v-if="phase === 'intro'"
-        class="absolute inset-0 z-20 bg-black flex items-center justify-center"
-      >
-        <video
-          ref="introVideo"
-          src="/wall-intro.mp4"
-          class="w-full h-full object-contain"
-          playsinline
-          autoplay
-          @ended="onIntroVideoEnd"
-        />
-      </div>
+      <transition name="fade-slow">
+        <div
+          v-if="phase === 'intro'"
+          class="absolute inset-0 z-20 bg-black flex items-center justify-center"
+        >
+          <video
+            ref="introVideo"
+            src="/wall-intro.mp4"
+            class="w-full h-full object-contain"
+            playsinline
+            autoplay
+            muted
+            @ended="onIntroVideoEnd"
+          />
+        </div>
+      </transition>
 
       <!-- Finale sparkles -->
       <div v-if="phase === 'finale'" class="absolute inset-0 z-10 pointer-events-none">
@@ -713,5 +716,15 @@ onBeforeUnmount(() => {
     opacity: 1;
     transform: translateY(-8px) scale(1.1);
   }
+}
+
+.fade-slow-enter-active,
+.fade-slow-leave-active {
+  transition: opacity 1.5s ease-in-out;
+}
+
+.fade-slow-enter-from,
+.fade-slow-leave-to {
+  opacity: 0;
 }
 </style>
