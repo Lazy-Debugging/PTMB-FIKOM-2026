@@ -39,6 +39,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
+        maximumFileSizeToCacheInBytes: 6000000, // 6 MiB limit to allow digi-run.png (3.79 MB)
         cleanupOutdatedCaches: true,
         skipWaiting: true,
         clientsClaim: true,
