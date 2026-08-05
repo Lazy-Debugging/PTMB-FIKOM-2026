@@ -274,6 +274,20 @@ async function downloadVideo() {
   await video.play()
 
   const stream = canvas.captureStream(30) // 30fps
+  
+  // Try to get audio from the video element and merge it
+  try {
+    const videoStream = video.captureStream ? video.captureStream() : video.mozCaptureStream ? video.mozCaptureStream() : null;
+    if (videoStream) {
+      const audioTracks = videoStream.getAudioTracks();
+      if (audioTracks.length > 0) {
+        stream.addTrack(audioTracks[0]);
+      }
+    }
+  } catch (e) {
+    console.warn("Could not capture audio from video:", e);
+  }
+
   const chunks = []
 
   // Try mp4 first, fallback to webm
@@ -455,7 +469,6 @@ onBeforeUnmount(() => {
     <!-- Hidden video element for twibbon -->
     <video
       ref="videoRef"
-      muted
       loop
       playsinline
       class="hidden"

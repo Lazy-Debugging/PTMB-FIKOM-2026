@@ -59,7 +59,17 @@ twibbonRoutes.get('/filters', requireAuth, async (c) => {
   const { data, error } = await query.order('created_at', { ascending: false })
   if (error) return c.json({ message: 'Gagal memuat filter' }, 500)
 
-  const userGroupId = user.groupId || null
+  // Fetch actual user's group_id from database because JWT doesn't contain it
+  let userGroupId = null
+  if (user.role === 'participant') {
+    const { data: userData } = await supabase
+      .from('users')
+      .select('group_id')
+      .eq('id', user.sub)
+      .single()
+    if (userData) userGroupId = userData.group_id
+  }
+
   const filtered = data.filter(f => !f.target_group_id || f.target_group_id === userGroupId)
 
   return c.json(filtered.map(f => ({
