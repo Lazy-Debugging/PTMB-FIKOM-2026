@@ -23,8 +23,8 @@ const FLY_MS = 1100
 const SPEEDS = [1, 1.5, 2]
 
 const rootEl = ref(null)
+const introVideo = ref(null)
 const phase = ref('intro') // intro | flyin | tour | finale
-const introPhase = ref('run') // run | look | zoom
 const current = ref(0)
 const isPlaying = ref(true)
 const speedIdx = ref(0)
@@ -259,18 +259,12 @@ const begin = () => {
   bgm.play().catch(e => console.warn('BGM play blocked:', e))
 
   phase.value = 'intro'
-  introPhase.value = 'run'
-  
-  timer = setTimeout(() => {
-    introPhase.value = 'look'
-    timer = setTimeout(() => {
-      introPhase.value = 'zoom'
-      timer = setTimeout(() => {
-        phase.value = 'flyin'
-        timer = setTimeout(startTour, flyInTotal.value)
-      }, 1000)
-    }, 2000)
-  }, 2500)
+  // Video will auto-play; onIntroVideoEnd handles transition
+}
+
+const onIntroVideoEnd = () => {
+  phase.value = 'flyin'
+  timer = setTimeout(startTour, flyInTotal.value)
 }
 
 const togglePlay = () => {
@@ -431,60 +425,19 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <!-- New Story Intro -->
+      <!-- Video Intro -->
       <div
         v-if="phase === 'intro'"
-        class="absolute inset-0 z-20 overflow-hidden pointer-events-none"
+        class="absolute inset-0 z-20 bg-black flex items-center justify-center"
       >
-        <!-- Digi Running Layer -->
-        <div 
-          class="absolute bottom-[20%] left-0 w-full h-48 flex items-end justify-center transition-transform duration-1000 ease-in-out"
-          :class="introPhase === 'zoom' ? 'scale-[2.5] opacity-0 translate-y-20' : 'scale-100 opacity-100'"
-        >
-          <div class="relative flex justify-center items-end" :class="introPhase === 'run' ? 'animate-digi-move' : ''">
-            <img
-              src="/digi-run.png"
-              class="h-32 sm:h-48 object-contain z-10"
-              :class="introPhase === 'run' ? 'animate-digi-bob' : ''"
-              alt="Digi"
-            />
-            <div v-if="introPhase === 'run'" class="absolute bottom-0 -left-6 w-12 h-4 bg-white/20 blur-sm rounded-full animate-digi-dust"></div>
-            <div v-if="introPhase === 'run'" class="absolute bottom-2 -left-12 w-8 h-3 bg-white/10 blur-sm rounded-full animate-digi-dust" style="animation-delay: 150ms"></div>
-          </div>
-        </div>
-
-        <!-- Wall Silhouette Layer -->
-        <div 
-          class="absolute inset-y-0 right-0 w-2/3 sm:w-1/2 bg-base-dark/95 border-l border-brand/30 brick-wall transition-all duration-1000 ease-out"
-          :class="[
-            introPhase === 'run' ? 'translate-x-full opacity-0' : 'translate-x-0 opacity-100',
-            introPhase === 'zoom' ? 'scale-150 origin-right' : ''
-          ]"
-        >
-          <div class="absolute inset-0 bg-brand/10 animate-pulse"></div>
-        </div>
-
-        <!-- Text Title Layer -->
-        <div
-          class="absolute inset-0 flex flex-col items-center justify-center text-center px-6 transition-all duration-700 ease-out z-30"
-          :class="introPhase === 'run' ? 'opacity-0 scale-95 translate-x-10' : 'opacity-100 scale-100 translate-x-0'"
-          style="transition-delay: 300ms;"
-        >
-          <img
-            :src="logoUrl"
-            alt="PTMB FIKOM 2026"
-            class="w-20 h-20 sm:w-28 sm:h-28 object-contain mb-3 drop-shadow-lg"
-          />
-          <p class="text-[10px] sm:text-xs text-brand font-bold tracking-[0.35em] uppercase mb-2">
-            PTMB 2026
-          </p>
-          <h2 class="text-3xl sm:text-5xl font-bold text-white drop-shadow-[0_4px_30px_rgba(255,107,92,0.8)]">
-            Digital Wall
-          </h2>
-          <p class="mt-3 text-sm sm:text-base text-text-secondary drop-shadow-md">
-            Kesan &amp; pesan dari kita semua ✨
-          </p>
-        </div>
+        <video
+          ref="introVideo"
+          src="/wall-intro.mp4"
+          class="w-full h-full object-contain"
+          playsinline
+          autoplay
+          @ended="onIntroVideoEnd"
+        />
       </div>
 
       <!-- Finale sparkles -->
@@ -736,35 +689,6 @@ onBeforeUnmount(() => {
   to {
     transform: translate3d(6px, -6px, 0) scale(1.04);
   }
-}
-
-/* New Story Intro Keyframes */
-@keyframes digiMove {
-  0% { transform: translateX(-150vw); }
-  100% { transform: translateX(-15vw); }
-}
-
-@keyframes digiBob {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-12px); }
-}
-
-@keyframes digiDust {
-  0% { opacity: 0; transform: translateX(10px) scale(0.5); }
-  50% { opacity: 1; transform: translateX(-20px) scale(1.5); }
-  100% { opacity: 0; transform: translateX(-40px) scale(2); }
-}
-
-.animate-digi-move {
-  animation: digiMove 2.5s ease-out forwards;
-}
-
-.animate-digi-bob {
-  animation: digiBob 0.35s ease-in-out infinite;
-}
-
-.animate-digi-dust {
-  animation: digiDust 0.5s ease-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
