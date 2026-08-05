@@ -25,6 +25,14 @@ export const groupService = {
     return apiRequest('/groups/panitia')
   },
 
+  async getPanitiaGroupMembers(id) {
+    if (IS_MOCK) {
+      await mockDelay(300)
+      return { groupName: 'Kelompok 1', members: [] }
+    }
+    return apiRequest(`/groups/panitia/${id}/members`)
+  },
+
   async listAdmin() {
     if (IS_MOCK) {
       await mockDelay(300)

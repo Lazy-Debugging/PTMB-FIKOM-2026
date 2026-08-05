@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   ArrowLeft, Copy, LogOut, MapPin, QrCode, RefreshCw,
-  ShieldCheck, Timer, Users, Lock
+  ShieldCheck, Timer, Users, Lock, ChevronRight, ToggleRight
 } from 'lucide-vue-next'
 import GlassSurface from '@/components/ui/GlassSurface.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
@@ -261,14 +261,23 @@ onBeforeUnmount(() => {
       <div v-if="myGroups.length" class="mb-5">
         <h3 class="text-sm font-semibold text-text-primary mb-3 px-1">Kelompok Bimbingan Saya</h3>
         <div class="space-y-2.5">
-          <GlassSurface v-for="group in myGroups" :key="group.id" level="1" class="p-3.5 flex items-center gap-3">
-            <div class="w-9 h-9 rounded-xl bg-pink/10 flex items-center justify-center shrink-0">
-              <Users class="w-4 h-4 text-pink" />
+          <GlassSurface 
+            v-for="group in myGroups" 
+            :key="group.id" 
+            level="1" 
+            class="p-3.5 flex items-center justify-between cursor-pointer hover:border-brand/30 transition-colors"
+            @click="router.push(`/panitia/group/${group.id}`)"
+          >
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-xl bg-pink/10 flex items-center justify-center shrink-0">
+                <Users class="w-4 h-4 text-pink" />
+              </div>
+              <div>
+                <h4 class="text-sm font-semibold text-text-primary">{{ group.name }}</h4>
+                <p class="text-[11px] text-text-muted">{{ group.memberCount }} Anggota</p>
+              </div>
             </div>
-            <div>
-              <h4 class="text-sm font-semibold text-text-primary">{{ group.name }}</h4>
-              <p class="text-[11px] text-text-muted">{{ group.memberCount }} Anggota</p>
-            </div>
+            <ChevronRight class="w-4 h-4 text-text-muted" />
           </GlassSurface>
         </div>
       </div>

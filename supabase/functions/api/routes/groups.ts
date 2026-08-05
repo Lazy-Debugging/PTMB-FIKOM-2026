@@ -58,6 +58,64 @@ groupRoutes.get('/panitia', requirePanitia, async (c) => {
   })))
 })
 
+// GET /groups/panitia/:id/members - list anggota kelompok beserta statistik (untuk CT)
+groupRoutes.get('/panitia/:id/members', requirePanitia, async (c) => {
+  const user = getUser(c)
+  const id = c.req.param('id')
+
+  // Verify group belongs to this panitia
+  const { data: group, error: groupError } = await supabase
+    .from('groups')
+    .select('id, name')
+    .eq('id', id)
+    .eq('panitia_id', user.sub)
+    .single()
+
+  if (groupError || !group) {
+    return c.json({ message: 'Kelompok tidak ditemukan atau bukan bimbingan Anda' }, 404)
+  }
+
+  // Get members
+  const { data: members, error: membersError } = await supabase
+    .from('users')
+    .select('id, nim, name, created_at')
+    .eq('group_id', id)
+    .eq('role', 'participant')
+    .order('name', { ascending: true })
+
+  if (membersError) return c.json({ message: 'Gagal memuat anggota' }, 500)
+
+  // Get points and challenge counts per user
+  const userIds = (members || []).map((u) => u.id)
+  let statsMap: Record<string, { totalPoints: number; challengeCount: number }> = {}
+  
+  if (userIds.length > 0) {
+    const { data: unlocks } = await supabase
+      .from('unlocks')
+      .select('user_id, challenge_id, challenges(points)')
+      .in('user_id', userIds)
+
+    for (const u of unlocks || []) {
+      const pts = (u.challenges as { points: number })?.points || 0
+      if (!statsMap[u.user_id]) statsMap[u.user_id] = { totalPoints: 0, challengeCount: 0 }
+      statsMap[u.user_id].totalPoints += pts
+      statsMap[u.user_id].challengeCount += 1
+    }
+  }
+
+  return c.json({
+    groupName: group.name,
+    members: (members || []).map((u) => ({
+      id: u.id,
+      nim: u.nim,
+      name: u.name,
+      totalPoints: statsMap[u.id]?.totalPoints || 0,
+      challengeCount: statsMap[u.id]?.challengeCount || 0,
+      createdAt: u.created_at,
+    }))
+  })
+})
+
 // ========== ADMIN ROUTES ==========
 export const groupAdminRoutes = new Hono()
 

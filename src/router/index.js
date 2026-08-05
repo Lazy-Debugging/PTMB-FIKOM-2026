@@ -67,6 +67,12 @@ const routes = [
     meta: { requiresAuth: true, roles: ['panitia', 'admin'] }
   },
   {
+    path: '/panitia/group/:id',
+    name: 'PanitiaGroupDetail',
+    component: () => import('../views/PanitiaGroupDetail.vue'),
+    meta: { requiresAuth: true, roles: ['panitia', 'admin'] }
+  },
+  {
     path: '/admin/dashboard',
     name: 'AdminDashboard',
     component: () => import('../views/AdminDashboard.vue'),
