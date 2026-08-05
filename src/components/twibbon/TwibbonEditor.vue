@@ -273,7 +273,8 @@ async function downloadVideo() {
   video.currentTime = 0
   await video.play()
 
-  const stream = canvas.captureStream(30) // 30fps
+  const canvasStream = canvas.captureStream(30) // 30fps
+  const tracks = [...canvasStream.getVideoTracks()]
   
   // Try to get audio from the video element and merge it
   try {
@@ -281,7 +282,7 @@ async function downloadVideo() {
     if (videoStream) {
       const audioTracks = videoStream.getAudioTracks();
       if (audioTracks.length > 0) {
-        stream.addTrack(audioTracks[0]);
+        tracks.push(audioTracks[0]);
       }
     }
   } catch (e) {
@@ -299,7 +300,9 @@ async function downloadVideo() {
     }
   }
 
-  const recorder = new MediaRecorder(stream, {
+  const combinedStream = new MediaStream(tracks)
+
+  const recorder = new MediaRecorder(combinedStream, {
     mimeType,
     videoBitsPerSecond: 5000000,
   })
