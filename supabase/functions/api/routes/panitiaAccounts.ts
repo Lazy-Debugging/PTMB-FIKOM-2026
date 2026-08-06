@@ -73,11 +73,14 @@ async function createPanitiaAccount(row: PanitiaImportRow, challenges: { id: str
   const accessCodeHash = await hashCode(accessCode)
   if (!accessCodeHash) return { error: 'Gagal generate kode akses' }
 
+  const email = `${nim}@student.unika.ac.id`
+
   const { data: user, error: userError } = await supabase
     .from('users')
     .insert({
       nim,
       name: sanitize(name, 100),
+      email,
       divisi: row.divisi ? sanitize(row.divisi, 50) : null,
       access_code_hash: accessCodeHash,
       role: 'panitia',
