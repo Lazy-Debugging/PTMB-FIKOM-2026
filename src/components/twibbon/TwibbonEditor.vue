@@ -89,18 +89,20 @@ function applyChromaKey(ctx, width, height) {
   const target = targetChromaColor.value
   const tol = chromaTolerance.value
 
+  const tolSq = tol * tol
+
   for (let i = 0; i < l; i++) {
     const r = data[i * 4 + 0]
     const g = data[i * 4 + 1]
     const b = data[i * 4 + 2]
 
-    const dist = Math.sqrt(
-      Math.pow(r - target.r, 2) + 
-      Math.pow(g - target.g, 2) + 
-      Math.pow(b - target.b, 2)
-    )
+    const dr = r - target.r
+    const dg = g - target.g
+    const db = b - target.b
+    const distSq = dr * dr + dg * dg + db * db
 
-    if (dist < tol) {
+    if (distSq < tolSq) {
+      const dist = Math.sqrt(distSq)
       // More aggressive alpha removal to prevent green fringes
       // If within 40% of tolerance, completely transparent. 
       // Otherwise smoothly transition to opaque.
@@ -120,6 +122,8 @@ function applyChromaKey(ctx, width, height) {
   }
   ctx.putImageData(frame, 0, 0)
 }
+
+let lastRenderedTime = -1
 
 function drawFrame() {
   if (!canvasRef.value || !videoRef.value || !photoImg) return
@@ -163,9 +167,14 @@ function drawFrame() {
         offCanvas.width = iw
         offCanvas.height = ih
       }
-      offCtx.clearRect(0, 0, iw, ih)
-      offCtx.drawImage(video, 0, 0, iw, ih)
-      applyChromaKey(offCtx, iw, ih)
+      
+      if (lastRenderedTime !== video.currentTime) {
+        lastRenderedTime = video.currentTime
+        offCtx.clearRect(0, 0, iw, ih)
+        offCtx.drawImage(video, 0, 0, iw, ih)
+        applyChromaKey(offCtx, iw, ih)
+      }
+      
       ctx.drawImage(offCanvas, (SIZE - iw) / 2, (SIZE - ih) / 2)
     } else {
       ctx.drawImage(video, (SIZE - dw) / 2, (SIZE - dh) / 2, dw, dh)
