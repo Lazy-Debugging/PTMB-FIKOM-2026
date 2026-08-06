@@ -42,7 +42,7 @@ async function initFaceTracking() {
       },
       outputFaceBlendshapes: false,
       runningMode: "VIDEO",
-      numFaces: 1
+      numFaces: 4
     })
   } catch(e) {
     console.error("Failed to load AR:", e)
@@ -102,51 +102,51 @@ function drawArOverlay() {
       ctx.clearRect(0, 0, canvas.width, canvas.height)
       
         if (results.faceLandmarks && results.faceLandmarks.length > 0 && filterImage) {
-          const landmarks = results.faceLandmarks[0]
-          
-          const leftEar = landmarks[234]
-          const rightEar = landmarks[454]
-          const leftEye = landmarks[33]
-          const rightEye = landmarks[263]
-          
-          const faceWidth = Math.sqrt(Math.pow(rightEar.x - leftEar.x, 2) + Math.pow(rightEar.y - leftEar.y, 2)) * canvas.width
-          let angle = Math.atan2(rightEye.y - leftEye.y, rightEye.x - leftEye.x)
-          
-          const scale = props.activeFilter?.arScale || 1.0
-          const placement = props.activeFilter?.arPlacement || 'forehead'
-          
-          const assetWidth = faceWidth * scale
-          const aspect = filterImage.height / filterImage.width
-          const assetHeight = assetWidth * aspect
-          
-          let x = 0, y = 0
-          if (placement === 'forehead') {
-            const forehead = landmarks[10]
-            x = forehead.x * canvas.width
-            y = forehead.y * canvas.height - (assetHeight * 0.5)
-          } else if (placement === 'eyes') {
-            const noseBridge = landmarks[168]
-            x = noseBridge.x * canvas.width
-            y = noseBridge.y * canvas.height
-          } else if (placement === 'nose') {
-            const noseTip = landmarks[4]
-            x = noseTip.x * canvas.width
-            y = noseTip.y * canvas.height
-          } else if (placement === 'mouth') {
-            const upperLip = landmarks[13]
-            x = upperLip.x * canvas.width
-            y = upperLip.y * canvas.height
-          } else if (placement === 'full_face') {
-            const noseTip = landmarks[1]
-            x = noseTip.x * canvas.width
-            y = noseTip.y * canvas.height
+          for (const landmarks of results.faceLandmarks) {
+            const leftEar = landmarks[234]
+            const rightEar = landmarks[454]
+            const leftEye = landmarks[33]
+            const rightEye = landmarks[263]
+            
+            const faceWidth = Math.sqrt(Math.pow(rightEar.x - leftEar.x, 2) + Math.pow(rightEar.y - leftEar.y, 2)) * canvas.width
+            let angle = Math.atan2(rightEye.y - leftEye.y, rightEye.x - leftEye.x)
+            
+            const scale = props.activeFilter?.arScale || 1.0
+            const placement = props.activeFilter?.arPlacement || 'forehead'
+            
+            const assetWidth = faceWidth * scale
+            const aspect = filterImage.height / filterImage.width
+            const assetHeight = assetWidth * aspect
+            
+            let x = 0, y = 0
+            if (placement === 'forehead') {
+              const forehead = landmarks[10]
+              x = forehead.x * canvas.width
+              y = forehead.y * canvas.height - (assetHeight * 0.5)
+            } else if (placement === 'eyes') {
+              const noseBridge = landmarks[168]
+              x = noseBridge.x * canvas.width
+              y = noseBridge.y * canvas.height
+            } else if (placement === 'nose') {
+              const noseTip = landmarks[4]
+              x = noseTip.x * canvas.width
+              y = noseTip.y * canvas.height
+            } else if (placement === 'mouth') {
+              const upperLip = landmarks[13]
+              x = upperLip.x * canvas.width
+              y = upperLip.y * canvas.height
+            } else if (placement === 'full_face') {
+              const noseTip = landmarks[1]
+              x = noseTip.x * canvas.width
+              y = noseTip.y * canvas.height
+            }
+            
+            ctx.save()
+            ctx.translate(x, y)
+            ctx.rotate(angle)
+            ctx.drawImage(filterImage, -assetWidth/2, -assetHeight/2, assetWidth, assetHeight)
+            ctx.restore()
           }
-          
-          ctx.save()
-          ctx.translate(x, y)
-          ctx.rotate(angle)
-          ctx.drawImage(filterImage, -assetWidth/2, -assetHeight/2, assetWidth, assetHeight)
-          ctx.restore()
         }
     } catch (e) {
       console.warn("AR detect error (probably camera switching):", e)
