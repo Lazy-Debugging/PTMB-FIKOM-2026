@@ -120,10 +120,19 @@ function drawArOverlay() {
           const assetHeight = canvas.height * 0.6 * scale
           const aspect = filterImage.naturalWidth / filterImage.naturalHeight
           const assetWidth = assetHeight * aspect
-          
-          const x = placement === 'screen_bottom_left' ? 0 : canvas.width - assetWidth
           const y = canvas.height - assetHeight
-          
+
+          // The AR canvas has CSS mirror applied for front camera.
+          // So 'left' in visual space = right in canvas coords and vice versa.
+          // We need to flip the X position when in mirror (front camera) mode.
+          const isMirrored = facingMode.value === 'user'
+          let x
+          if (placement === 'screen_bottom_left') {
+            x = isMirrored ? canvas.width - assetWidth : 0
+          } else {
+            x = isMirrored ? 0 : canvas.width - assetWidth
+          }
+
           ctx.drawImage(filterImage, x, y, assetWidth, assetHeight)
         } else if (results.faceLandmarks && results.faceLandmarks.length > 0) {
           const landmarks = results.faceLandmarks[0] // Primary face
