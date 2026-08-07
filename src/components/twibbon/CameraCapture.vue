@@ -118,7 +118,7 @@ function drawArOverlay() {
           const scale = props.activeFilter?.arScale || 1.0
           // For screen placement, scale relative to canvas height
           const assetHeight = canvas.height * 0.6 * scale
-          const aspect = filterImage.width / filterImage.height
+          const aspect = filterImage.naturalWidth / filterImage.naturalHeight
           const assetWidth = assetHeight * aspect
           
           const x = placement === 'screen_bottom_left' ? 0 : canvas.width - assetWidth
@@ -150,7 +150,7 @@ function drawArOverlay() {
             const placement = props.activeFilter?.arPlacement || 'forehead'
             
             const assetWidth = faceWidth * scale
-            const aspect = filterImage.height / filterImage.width
+            const aspect = filterImage.naturalHeight / filterImage.naturalWidth
             const assetHeight = assetWidth * aspect
             
             let x = 0, y = 0
