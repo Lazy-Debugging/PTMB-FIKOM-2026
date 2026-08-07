@@ -213,8 +213,10 @@ async function startCamera() {
   }
 
   try {
-    const idealW = isLandscape.value ? 1440 : 1080
-    const idealH = isLandscape.value ? 1080 : 1440
+    // Request very high resolution to force iOS Safari to use the raw 12MP photo sensor 
+    // instead of the cropped 1080p video sensor. This gives the widest field of view.
+    const idealW = isLandscape.value ? 4096 : 3072
+    const idealH = isLandscape.value ? 3072 : 4096
     const aspect = isLandscape.value ? 4/3 : 3/4
     const constraints = {
       video: {
