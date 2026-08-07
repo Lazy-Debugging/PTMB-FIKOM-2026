@@ -3,7 +3,6 @@ import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import { Camera, SwitchCamera, X, Image, Sparkles, Loader2 } from 'lucide-vue-next'
 import { FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision'
 import FilterCarousel from './FilterCarousel.vue'
-import FilterCarousel from './FilterCarousel.vue'
 
 const props = defineProps({
   activeFilter: { type: Object, default: () => ({ cssFilter: 'none' }) },
