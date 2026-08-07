@@ -214,6 +214,29 @@ watch(facingMode, () => {
   startCamera()
 })
 
+// Responsive output dimensions
+const isLandscape = ref(window.innerWidth > window.innerHeight)
+
+function updateOrientation() {
+  isLandscape.value = window.innerWidth > window.innerHeight
+}
+
+onMounted(() => {
+  window.addEventListener('resize', updateOrientation)
+  startCamera()
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', updateOrientation)
+  if (stream.value) {
+    stream.value.getTracks().forEach(t => t.stop())
+  }
+  if (arAnimFrame) cancelAnimationFrame(arAnimFrame)
+  if (faceLandmarker) {
+    faceLandmarker.close()
+  }
+})
+
 function capture() {
   if (!videoRef.value || !canvasRef.value) return
 
@@ -222,59 +245,52 @@ function capture() {
   const vw = video.videoWidth
   const vh = video.videoHeight
 
-  // Output is always 1080x1440 (4:3 portrait)
-  canvas.width = OUTPUT_W
-  canvas.height = OUTPUT_H
+  const OUT_W = isLandscape.value ? 1440 : 1080
+  const OUT_H = isLandscape.value ? 1080 : 1440
+
+  canvas.width = OUT_W
+  canvas.height = OUT_H
 
   const ctx = canvas.getContext('2d')
 
-  // Apply CSS filter to canvas
   if (props.activeFilter && props.activeFilter !== 'none') {
     ctx.filter = props.activeFilter
   }
 
-  // Calculate center-crop of video to fit 3:4 aspect ratio
-  const targetAspect = OUTPUT_W / OUTPUT_H // 0.75
+  const targetAspect = OUT_W / OUT_H
   const videoAspect = vw / vh
 
   let sx, sy, sw, sh
   if (videoAspect > targetAspect) {
-    // Video is wider than target — crop sides
     sh = vh
     sw = vh * targetAspect
     sx = (vw - sw) / 2
     sy = 0
   } else {
-    // Video is taller than target — crop top/bottom
     sw = vw
     sh = vw / targetAspect
     sx = 0
     sy = (vh - sh) / 2
   }
 
-  // Mirror if front camera
   if (facingMode.value === 'user') {
-    ctx.translate(OUTPUT_W, 0)
+    ctx.translate(OUT_W, 0)
     ctx.scale(-1, 1)
   }
 
-  ctx.drawImage(video, sx, sy, sw, sh, 0, 0, OUTPUT_W, OUTPUT_H)
+  ctx.drawImage(video, sx, sy, sw, sh, 0, 0, OUT_W, OUT_H)
   
-  // Draw 2D AR overlay
   if (isArEnabled.value && arCanvasRef.value) {
-    // AR canvas matches video dimensions, so crop the same region
-    ctx.drawImage(arCanvasRef.value, sx, sy, sw, sh, 0, 0, OUTPUT_W, OUTPUT_H)
+    ctx.drawImage(arCanvasRef.value, sx, sy, sw, sh, 0, 0, OUT_W, OUT_H)
   }
 
-  // Draw 3D model — the ArModel3D canvas is already rendered at OUTPUT_W x OUTPUT_H
   if (is3DModelActive.value && arModel3DRef.value) {
     const glCanvas = arModel3DRef.value.getCanvas()
     if (glCanvas) {
-      ctx.drawImage(glCanvas, 0, 0, OUTPUT_W, OUTPUT_H)
+      ctx.drawImage(glCanvas, 0, 0, OUT_W, OUT_H)
     }
   }
 
-  // Reset transforms
   ctx.setTransform(1, 0, 0, 1, 0, 0)
 
   const dataUrl = canvas.toDataURL('image/png')
@@ -297,19 +313,6 @@ function openGallery() {
   input.click()
 }
 
-onMounted(() => {
-  startCamera()
-})
-
-onBeforeUnmount(() => {
-  if (stream.value) {
-    stream.value.getTracks().forEach(t => t.stop())
-  }
-  if (arAnimFrame) cancelAnimationFrame(arAnimFrame)
-  if (faceLandmarker) {
-    faceLandmarker.close()
-  }
-})
 </script>
 
 <template>
@@ -328,9 +331,9 @@ onBeforeUnmount(() => {
       <div class="w-10" /> <!-- Spacer -->
     </div>
 
-    <!-- Camera preview area — fixed 3:4 aspect ratio -->
-    <div class="flex-1 relative flex items-center justify-center bg-black overflow-hidden">
-      <div class="camera-viewport relative aspect-[3/4] h-full max-h-full max-w-full overflow-hidden bg-black">
+    <!-- Camera preview area — fixed aspect ratio but responsive to orientation -->
+    <div class="flex-1 relative flex items-center justify-center bg-black">
+      <div class="camera-viewport relative w-full max-w-full max-h-full aspect-[3/4] landscape:aspect-[4/3] bg-black overflow-hidden">
         <video
           ref="videoRef"
           playsinline
@@ -349,7 +352,7 @@ onBeforeUnmount(() => {
           :class="facingMode === 'user' ? 'mirror' : ''"
         />
 
-        <!-- 3D Model Renderer — uses fixed OUTPUT dimensions -->
+        <!-- 3D Model Renderer -->
         <ArModel3D
           v-if="is3DModelActive"
           ref="arModel3DRef"
@@ -357,8 +360,8 @@ onBeforeUnmount(() => {
           :model-scale="activeFilter?.modelScale || 1.0"
           :model-offset-y="activeFilter?.modelOffsetY || 0"
           :facing-mode="facingMode"
-          :container-width="1080"
-          :container-height="1440"
+          :container-width="isLandscape ? 1440 : 1080"
+          :container-height="isLandscape ? 1080 : 1440"
           @loaded="isArLoading = false"
         />
 
@@ -369,9 +372,12 @@ onBeforeUnmount(() => {
             <p class="text-sm text-text-muted">{{ error }}</p>
           </div>
         </div>
+      </div>
 
-        <!-- Filter Carousel Layer — inside the viewport -->
-        <div v-if="showCarousel" class="absolute bottom-3 left-0 right-0 z-[60]">
+      <!-- Overlays that should float at the bottom of the screen (not the video) -->
+      <div id="camera-overlay" class="absolute bottom-4 left-0 right-0 z-[60] flex flex-col justify-end pointer-events-none">
+        <!-- Filter Carousel Layer -->
+        <div v-if="showCarousel" class="pointer-events-auto w-full">
           <FilterCarousel
             :filters="filters"
             :photo-url="null"

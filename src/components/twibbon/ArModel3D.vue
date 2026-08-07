@@ -203,7 +203,10 @@ defineExpose({
   getCanvas: () => canvasRef.value
 })
 
+const mounted = ref(false)
+
 onMounted(() => {
+  mounted.value = true
   initThree()
 })
 
@@ -233,81 +236,83 @@ onBeforeUnmount(() => {
       @touchcancel="onTouchEnd"
     />
 
-    <!-- Compact Horizontal Toolbar (bottom of viewport) -->
-    <div class="absolute bottom-2 left-2 right-2 z-30 pointer-events-auto">
-      <!-- Active slider area -->
-      <div 
-        v-if="activeSlider"
-        class="mb-2 bg-black/70 backdrop-blur-md rounded-xl px-4 py-2.5 border border-white/15 animate-fade-in"
-      >
-        <!-- Scale -->
-        <div v-if="activeSlider === 'scale'" class="flex items-center gap-3">
-          <Maximize2 class="w-4 h-4 text-white/70 shrink-0" />
-          <input 
-            type="range" 
-            min="0.1" max="5" step="0.05" 
-            v-model.number="transform.scale"
-            @input="onSliderChange"
-            class="flex-1 accent-brand h-1"
-          />
-          <span class="text-[10px] text-white/60 w-8 text-right">{{ Math.round(transform.scale * 100) }}%</span>
+    <Teleport to="#camera-overlay" v-if="mounted">
+      <!-- Compact Horizontal Toolbar (bottom of viewport) -->
+      <div class="pointer-events-auto px-2 pb-2 w-full max-w-[500px] mx-auto">
+        <!-- Active slider area -->
+        <div 
+          v-if="activeSlider"
+          class="mb-2 bg-black/70 backdrop-blur-md rounded-xl px-4 py-2.5 border border-white/15 animate-fade-in mx-2"
+        >
+          <!-- Scale -->
+          <div v-if="activeSlider === 'scale'" class="flex items-center gap-3">
+            <Maximize2 class="w-4 h-4 text-white/70 shrink-0" />
+            <input 
+              type="range" 
+              min="0.1" max="5" step="0.05" 
+              v-model.number="transform.scale"
+              @input="onSliderChange"
+              class="flex-1 accent-brand h-1"
+            />
+            <span class="text-[10px] text-white/60 w-8 text-right">{{ Math.round(transform.scale * 100) }}%</span>
+          </div>
+
+          <!-- Rotate -->
+          <div v-if="activeSlider === 'rotate'" class="flex items-center gap-3">
+            <RotateCw class="w-4 h-4 text-white/70 shrink-0" />
+            <input 
+              type="range" 
+              min="-180" max="180" step="1" 
+              v-model.number="transform.rotationY"
+              @input="onSliderChange"
+              class="flex-1 accent-brand h-1"
+            />
+            <span class="text-[10px] text-white/60 w-8 text-right">{{ transform.rotationY }}°</span>
+          </div>
+
+          <!-- Height -->
+          <div v-if="activeSlider === 'height'" class="flex items-center gap-3">
+            <ArrowUpDown class="w-4 h-4 text-white/70 shrink-0" />
+            <input 
+              type="range" 
+              min="-10" max="10" step="0.1" 
+              v-model.number="transform.z"
+              @input="onSliderChange"
+              class="flex-1 accent-brand h-1"
+            />
+            <span class="text-[10px] text-white/60 w-8 text-right">{{ transform.z.toFixed(1) }}</span>
+          </div>
         </div>
 
-        <!-- Rotate -->
-        <div v-if="activeSlider === 'rotate'" class="flex items-center gap-3">
-          <RotateCw class="w-4 h-4 text-white/70 shrink-0" />
-          <input 
-            type="range" 
-            min="-180" max="180" step="1" 
-            v-model.number="transform.rotationY"
-            @input="onSliderChange"
-            class="flex-1 accent-brand h-1"
-          />
-          <span class="text-[10px] text-white/60 w-8 text-right">{{ transform.rotationY }}°</span>
+        <!-- Toggle buttons row -->
+        <div class="flex items-center justify-center gap-2">
+          <button 
+            @click="toggleSlider('scale')"
+            class="px-3 py-1.5 rounded-full text-[10px] font-medium transition-all flex items-center gap-1.5"
+            :class="activeSlider === 'scale' ? 'bg-brand text-white' : 'bg-black/60 text-white/70 border border-white/15'"
+          >
+            <Maximize2 class="w-3 h-3" /> Ukuran
+          </button>
+          <button 
+            @click="toggleSlider('rotate')"
+            class="px-3 py-1.5 rounded-full text-[10px] font-medium transition-all flex items-center gap-1.5"
+            :class="activeSlider === 'rotate' ? 'bg-brand text-white' : 'bg-black/60 text-white/70 border border-white/15'"
+          >
+            <RotateCw class="w-3 h-3" /> Putar
+          </button>
+          <button 
+            @click="toggleSlider('height')"
+            class="px-3 py-1.5 rounded-full text-[10px] font-medium transition-all flex items-center gap-1.5"
+            :class="activeSlider === 'height' ? 'bg-brand text-white' : 'bg-black/60 text-white/70 border border-white/15'"
+          >
+            <ArrowUpDown class="w-3 h-3" /> Tinggi
+          </button>
         </div>
 
-        <!-- Height -->
-        <div v-if="activeSlider === 'height'" class="flex items-center gap-3">
-          <ArrowUpDown class="w-4 h-4 text-white/70 shrink-0" />
-          <input 
-            type="range" 
-            min="-10" max="10" step="0.1" 
-            v-model.number="transform.z"
-            @input="onSliderChange"
-            class="flex-1 accent-brand h-1"
-          />
-          <span class="text-[10px] text-white/60 w-8 text-right">{{ transform.z.toFixed(1) }}</span>
-        </div>
+        <!-- Hint text -->
+        <p class="text-[9px] text-white/40 text-center mt-1.5 drop-shadow-md">Geser layar untuk memindahkan model</p>
       </div>
-
-      <!-- Toggle buttons row -->
-      <div class="flex items-center justify-center gap-2">
-        <button 
-          @click="toggleSlider('scale')"
-          class="px-3 py-1.5 rounded-full text-[10px] font-medium transition-all flex items-center gap-1.5"
-          :class="activeSlider === 'scale' ? 'bg-brand text-white' : 'bg-black/60 text-white/70 border border-white/15'"
-        >
-          <Maximize2 class="w-3 h-3" /> Ukuran
-        </button>
-        <button 
-          @click="toggleSlider('rotate')"
-          class="px-3 py-1.5 rounded-full text-[10px] font-medium transition-all flex items-center gap-1.5"
-          :class="activeSlider === 'rotate' ? 'bg-brand text-white' : 'bg-black/60 text-white/70 border border-white/15'"
-        >
-          <RotateCw class="w-3 h-3" /> Putar
-        </button>
-        <button 
-          @click="toggleSlider('height')"
-          class="px-3 py-1.5 rounded-full text-[10px] font-medium transition-all flex items-center gap-1.5"
-          :class="activeSlider === 'height' ? 'bg-brand text-white' : 'bg-black/60 text-white/70 border border-white/15'"
-        >
-          <ArrowUpDown class="w-3 h-3" /> Tinggi
-        </button>
-      </div>
-
-      <!-- Hint text -->
-      <p class="text-[9px] text-white/40 text-center mt-1.5">Geser layar untuk memindahkan model</p>
-    </div>
+    </Teleport>
   </div>
 </template>
 
