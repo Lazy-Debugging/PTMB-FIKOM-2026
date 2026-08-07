@@ -133,7 +133,16 @@ function drawArOverlay() {
             x = isMirrored ? 0 : canvas.width - assetWidth
           }
 
-          ctx.drawImage(filterImage, x, y, assetWidth, assetHeight)
+          if (isMirrored) {
+            // Draw flipped so the CSS mirror flips it back to normal
+            ctx.save()
+            ctx.translate(x + assetWidth, y)
+            ctx.scale(-1, 1)
+            ctx.drawImage(filterImage, 0, 0, assetWidth, assetHeight)
+            ctx.restore()
+          } else {
+            ctx.drawImage(filterImage, x, y, assetWidth, assetHeight)
+          }
         } else if (results.faceLandmarks && results.faceLandmarks.length > 0) {
           const landmarks = results.faceLandmarks[0] // Primary face
           const leftEar = landmarks[234]
