@@ -29,9 +29,7 @@ let arAnimFrame = null
 let lastVideoTime = -1
 let filterImage = null
 
-// Fixed output dimensions (4:3 portrait)
-const OUTPUT_W = 1080
-const OUTPUT_H = 1440
+// Remove fixed output constants as we now use raw resolution
 
 async function initFaceTracking() {
   if (faceLandmarker) return
@@ -250,52 +248,29 @@ onBeforeUnmount(() => {
 
 function capture() {
   if (!videoRef.value || !canvasRef.value) return
-
   const video = videoRef.value
-  const canvas = canvasRef.value
+  const canvas = document.createElement('canvas')
+  const ctx = canvas.getContext('2d')
+  
   const vw = video.videoWidth
   const vh = video.videoHeight
+  if (vw === 0 || vh === 0) return
 
-  // Force fixed 1080x1440 output regardless of orientation
-  const OUT_W = 1080
-  const OUT_H = 1440
-
-  canvas.width = OUT_W
-  canvas.height = OUT_H
-
-  const ctx = canvas.getContext('2d')
-
-  if (props.activeFilter && props.activeFilter !== 'none') {
-    ctx.filter = props.activeFilter
-  }
-
-  const targetAspect = OUT_W / OUT_H
-  const videoAspect = vw / vh
-
-  let sx, sy, sw, sh
-  if (videoAspect > targetAspect) {
-    sh = vh
-    sw = vh * targetAspect
-    sx = (vw - sw) / 2
-    sy = 0
-  } else {
-    sw = vw
-    sh = vw / targetAspect
-    sx = (vw - sw) / 2
-    sy = (vh - sh) / 2
-  }
+  // Use raw video resolution
+  canvas.width = vw
+  canvas.height = vh
 
   if (facingMode.value === 'user') {
-    ctx.translate(OUT_W, 0)
+    ctx.translate(vw, 0)
     ctx.scale(-1, 1)
   }
 
-  // Draw video
-  ctx.drawImage(video, sx, sy, sw, sh, 0, 0, OUT_W, OUT_H)
+  // Draw video (fullscreen raw)
+  ctx.drawImage(video, 0, 0, vw, vh)
   
   // Draw AR Canvas (2D)
   if (isArEnabled.value && arCanvasRef.value) {
-    ctx.drawImage(arCanvasRef.value, sx, sy, sw, sh, 0, 0, OUT_W, OUT_H)
+    ctx.drawImage(arCanvasRef.value, 0, 0, vw, vh)
   }
 
   ctx.setTransform(1, 0, 0, 1, 0, 0)
@@ -352,11 +327,7 @@ function onFileSelected(event) {
     <!-- Main camera area (takes remaining space) -->
     <div class="flex-1 relative w-full flex flex-col justify-center items-center overflow-hidden bg-black">
       <div 
-        class="camera-viewport relative w-full overflow-hidden mx-auto shadow-2xl"
-        :style="{
-          maxWidth: 'calc(100vh * 3 / 4)',
-          aspectRatio: '3/4'
-        }"
+        class="camera-viewport relative w-full h-full flex-1 overflow-hidden shadow-2xl"
       >
         <video
           ref="videoRef"

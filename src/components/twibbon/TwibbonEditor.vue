@@ -555,7 +555,7 @@ onBeforeUnmount(() => {
     />
 
     <!-- Bottom controls -->
-    <div class="shrink-0 p-6 space-y-4" style="padding-bottom: calc(24px + env(safe-area-inset-bottom))">
+    <div class="shrink-0 p-4 space-y-3 relative z-10 bg-base-dark shadow-[0_-10px_30px_rgba(0,0,0,0.5)]" style="padding-bottom: calc(100px + env(safe-area-inset-bottom))">
       <!-- Download buttons -->
       <div class="flex gap-2 mb-2">
         <button
