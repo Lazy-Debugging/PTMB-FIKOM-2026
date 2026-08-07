@@ -300,6 +300,13 @@ async function downloadImage() {
   }, 'image/png')
 }
 
+function downloadRawImage() {
+  const a = document.createElement('a')
+  a.href = props.photoUrl
+  a.download = `mentahan_ptmb_${Date.now()}.png`
+  a.click()
+}
+
 // ===== Download as video =====
 async function downloadVideo() {
   if (!canvasRef.value || !videoRef.value) return
@@ -533,6 +540,17 @@ onBeforeUnmount(() => {
     <!-- Bottom controls -->
     <div class="shrink-0 p-6 space-y-4" style="padding-bottom: calc(24px + env(safe-area-inset-bottom))">
       <!-- Download buttons -->
+      <div class="flex gap-2 mb-2">
+        <button
+          @click="downloadRawImage"
+          :disabled="!isPlaying || isRecording || downloadingImage"
+          class="flex-1 h-10 rounded-xl bg-white/10 flex items-center justify-center gap-2 text-white font-medium text-xs active:scale-95 transition-transform disabled:opacity-40 border border-white/20"
+        >
+          <Image class="w-3.5 h-3.5" />
+          Simpan Mentahan Foto
+        </button>
+      </div>
+
       <div class="flex gap-3">
         <button
           @click="downloadImage"
@@ -540,7 +558,7 @@ onBeforeUnmount(() => {
           class="flex-1 h-12 rounded-xl bg-gradient-to-r from-brand to-pink flex items-center justify-center gap-2 text-white font-semibold text-sm active:scale-95 transition-transform disabled:opacity-40"
         >
           <Image class="w-4 h-4" />
-          {{ downloadingImage ? 'Menyimpan...' : 'Simpan Foto' }}
+          {{ downloadingImage ? 'Menyimpan...' : 'Simpan Twibbon (Foto)' }}
         </button>
 
         <button
@@ -583,8 +601,17 @@ onBeforeUnmount(() => {
         </button>
       </div>
 
+      <!-- Zoom Slider -->
+      <div v-if="isPlaying && !isRecording" class="w-full bg-white/5 border border-white/10 p-3 rounded-xl backdrop-blur-sm animate-fade-in mt-2">
+        <label class="text-xs text-white/80 font-medium mb-2 flex justify-between">
+          <span>Zoom Foto Anda</span>
+          <span>{{ Math.round(photoTransform.scale * 100) }}%</span>
+        </label>
+        <input type="range" v-model.number="photoTransform.scale" min="0.5" max="3" step="0.05" class="w-full accent-brand" />
+      </div>
+
       <!-- Chroma Tolerance Slider (Moved to bottom) -->
-      <div v-if="isPlaying && !isRecording && useChromaKey && !isPickingColor" class="w-full bg-white/5 border border-white/10 p-4 rounded-xl backdrop-blur-sm animate-fade-in">
+      <div v-if="isPlaying && !isRecording && useChromaKey && !isPickingColor" class="w-full bg-white/5 border border-white/10 p-4 rounded-xl backdrop-blur-sm animate-fade-in mt-2">
         <label class="text-xs text-white/80 font-medium mb-3 flex justify-between">
           <span>Toleransi Penghapus Greenscreen</span>
           <span>{{ chromaTolerance }}</span>

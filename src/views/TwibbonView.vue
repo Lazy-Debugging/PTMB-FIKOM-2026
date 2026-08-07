@@ -118,7 +118,8 @@ onMounted(() => {
                   playsinline
                   autoplay
                   loop
-                  class="w-full h-full object-cover"
+                  oncontextmenu="return false;"
+                  class="w-full h-full object-cover pointer-events-none select-none"
                 />
                 <div
                   v-if="selectedFrame?.id === frame.id"

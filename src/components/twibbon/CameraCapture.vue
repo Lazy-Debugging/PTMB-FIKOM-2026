@@ -214,10 +214,10 @@ function capture() {
 
   const video = videoRef.value
   const canvas = canvasRef.value
-  const size = 1080
-
-  canvas.width = size
-  canvas.height = size
+  const vw = video.videoWidth
+  const vh = video.videoHeight
+  canvas.width = vw
+  canvas.height = vh
 
   const ctx = canvas.getContext('2d')
 
@@ -226,31 +226,23 @@ function capture() {
     ctx.filter = props.activeFilter
   }
 
-  // Calculate crop to square (center crop)
-  const vw = video.videoWidth
-  const vh = video.videoHeight
-  const cropSize = Math.min(vw, vh)
-  const sx = (vw - cropSize) / 2
-  const sy = (vh - cropSize) / 2
-
   // Mirror if front camera
   if (facingMode.value === 'user') {
-    ctx.translate(size, 0)
+    ctx.translate(vw, 0)
     ctx.scale(-1, 1)
   }
 
-  ctx.drawImage(video, sx, sy, cropSize, cropSize, 0, 0, size, size)
+  ctx.drawImage(video, 0, 0, vw, vh)
   
   if (isArEnabled.value && arCanvasRef.value) {
-    ctx.drawImage(arCanvasRef.value, sx, sy, cropSize, cropSize, 0, 0, size, size)
+    ctx.drawImage(arCanvasRef.value, 0, 0, vw, vh)
   }
 
   // Draw 3D model if active
   if (is3DModelActive.value && arModel3DRef.value) {
     const glCanvas = arModel3DRef.value.getCanvas()
     if (glCanvas) {
-      // glCanvas is full video size, crop it just like the video
-      ctx.drawImage(glCanvas, sx, sy, cropSize, cropSize, 0, 0, size, size)
+      ctx.drawImage(glCanvas, 0, 0, vw, vh)
     }
   }
 
@@ -306,7 +298,7 @@ onBeforeUnmount(() => {
 
     <!-- Camera preview -->
     <div class="flex-1 relative flex flex-col items-center justify-center">
-      <div class="relative w-[85vw] max-w-[400px] aspect-square rounded-2xl overflow-hidden bg-black border-2 border-white/30 shadow-2xl">
+      <div class="relative w-full h-full overflow-hidden bg-black">
         <video
           ref="videoRef"
           playsinline
