@@ -122,28 +122,16 @@ function drawArOverlay() {
           const assetWidth = assetHeight * aspect
           const y = canvas.height - assetHeight
 
-          // The AR canvas has CSS mirror applied for front camera.
-          // So 'left' in visual space = right in canvas coords and vice versa.
-          // We need to flip the X position when in mirror (front camera) mode.
-          const isMirrored = facingMode.value === 'user'
-          let x
-          if (placement === 'screen_bottom_left') {
-            x = isMirrored ? canvas.width - assetWidth : 0
-          } else {
-            x = isMirrored ? 0 : canvas.width - assetWidth
-          }
-
-          if (isMirrored) {
-            // Draw flipped so the CSS mirror flips it back to normal
-            ctx.save()
-            ctx.translate(x + assetWidth, y)
-            ctx.scale(-1, 1)
-            ctx.drawImage(filterImage, 0, 0, assetWidth, assetHeight)
-            ctx.restore()
-          } else {
-            ctx.drawImage(filterImage, x, y, assetWidth, assetHeight)
-          }
+          const x = placement === 'screen_bottom_left' ? 0 : canvas.width - assetWidth
+          ctx.drawImage(filterImage, x, y, assetWidth, assetHeight)
         } else if (results.faceLandmarks && results.faceLandmarks.length > 0) {
+          const isMirrored = facingMode.value === 'user'
+          
+          if (isMirrored) {
+            ctx.save()
+            ctx.translate(canvas.width, 0)
+            ctx.scale(-1, 1)
+          }
           const landmarks = results.faceLandmarks[0] // Primary face
           const leftEar = landmarks[234]
           const rightEar = landmarks[454]
@@ -237,6 +225,10 @@ function drawArOverlay() {
               ctx.restore()
             }
           }
+          
+          if (isMirrored) {
+            ctx.restore()
+          }
         }
       }
     } catch (e) {
@@ -325,15 +317,17 @@ function capture() {
   canvas.width = vw
   canvas.height = vh
 
+  // Draw video (fullscreen raw)
+  // If front camera, mirror the video to match preview
+  ctx.save()
   if (facingMode.value === 'user') {
     ctx.translate(vw, 0)
     ctx.scale(-1, 1)
   }
-
-  // Draw video (fullscreen raw)
   ctx.drawImage(video, 0, 0, vw, vh)
+  ctx.restore()
   
-  // Draw AR Canvas (2D)
+  // Draw AR Canvas (2D) without flipping, as it's already visually correct
   if (isArEnabled.value && arCanvasRef.value) {
     ctx.drawImage(arCanvasRef.value, 0, 0, vw, vh)
   }
@@ -404,12 +398,10 @@ function onFileSelected(event) {
           :style="{ filter: activeFilter && activeFilter !== 'none' ? activeFilter : 'none' }"
         />
         
-        <!-- AR Overlay Canvas (2D) -->
         <canvas
           v-show="isArEnabled"
           ref="arCanvasRef"
           class="absolute inset-0 w-full h-full object-contain pointer-events-none z-10"
-          :class="facingMode === 'user' ? 'mirror' : ''"
         />
 
         <!-- Error state -->
