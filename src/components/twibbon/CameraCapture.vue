@@ -23,12 +23,10 @@ const error = ref(null)
 const arCanvasRef = ref(null)
 const isArEnabled = ref(false)
 const isArLoading = ref(false)
-const isArLoading = ref(false)
 
 let faceLandmarker = null
 let arAnimFrame = null
 let lastVideoTime = -1
-let filterImage = null
 let filterImage = null
 
 // Fixed output dimensions (4:3 portrait)
@@ -60,7 +58,6 @@ async function initFaceTracking() {
 
 watch(() => props.activeFilter, async (newFilter) => {
   // Reset modes
-  isArEnabled.value = false
   isArEnabled.value = false
 
   if (arAnimFrame) {
