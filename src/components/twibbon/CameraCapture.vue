@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
-import { Camera, SwitchCamera, X, Image, Sparkles, Loader2, Smartphone } from 'lucide-vue-next'
+import { Camera, SwitchCamera, X, Image, Sparkles, Loader2 } from 'lucide-vue-next'
 import { FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision'
 import FilterCarousel from './FilterCarousel.vue'
 import ArModel3D from './ArModel3D.vue'
@@ -16,7 +16,6 @@ const showCarousel = ref(false)
 const videoRef = ref(null)
 const canvasRef = ref(null)
 const fileInputRef = ref(null)
-const nativeCameraRef = ref(null)
 const stream = ref(null)
 const facingMode = ref('user') // 'user' = front, 'environment' = back
 const isReady = ref(false)
@@ -215,11 +214,10 @@ async function startCamera() {
   }
 
   try {
-    // Request very high resolution to force iOS Safari to use the raw 12MP photo sensor 
-    // instead of the cropped 1080p video sensor. This gives the widest field of view.
-    const idealW = isLandscape.value ? 4096 : 3072
-    const idealH = isLandscape.value ? 3072 : 4096
-    const aspect = isLandscape.value ? 4/3 : 3/4
+    // We request maximum resolution for the best FOV.
+    const idealW = 3072
+    const idealH = 4096
+    const aspect = 3/4
     const constraints = {
       video: {
         facingMode: facingMode.value,
@@ -281,8 +279,9 @@ function capture() {
   const vw = video.videoWidth
   const vh = video.videoHeight
 
-  const OUT_W = isLandscape.value ? 1440 : 1080
-  const OUT_H = isLandscape.value ? 1080 : 1440
+  // Force fixed 1080x1440 output regardless of orientation
+  const OUT_W = 1080
+  const OUT_H = 1440
 
   canvas.width = OUT_W
   canvas.height = OUT_H
@@ -353,12 +352,6 @@ function openGallery() {
   input.click()
 }
 
-function openNativeCamera() {
-  if (nativeCameraRef.value) {
-    nativeCameraRef.value.click()
-  }
-}
-
 function onFileSelected(event) {
   const file = event.target.files[0]
   if (file) {
@@ -393,8 +386,8 @@ function onFileSelected(event) {
       <div 
         class="camera-viewport relative w-full overflow-hidden mx-auto shadow-2xl"
         :style="{
-          maxWidth: isLandscape ? 'calc(100vh * 4 / 3)' : 'calc(100vh * 3 / 4)',
-          aspectRatio: isLandscape ? '4/3' : '3/4'
+          maxWidth: 'calc(100vh * 3 / 4)',
+          aspectRatio: '3/4'
         }"
       >
         <video
@@ -423,8 +416,8 @@ function onFileSelected(event) {
           :model-scale="activeFilter?.modelScale || 1.0"
           :model-offset-y="activeFilter?.modelOffsetY || 0"
           :facing-mode="facingMode"
-          :container-width="videoRef?.videoWidth || (isLandscape ? 1440 : 1080)"
-          :container-height="videoRef?.videoHeight || (isLandscape ? 1080 : 1440)"
+          :container-width="videoRef?.videoWidth || 1080"
+          :container-height="videoRef?.videoHeight || 1440"
           @loaded="isArLoading = false"
         />
 
@@ -455,22 +448,14 @@ function onFileSelected(event) {
       class="camera-controls shrink-0 bg-black/90 backdrop-blur-sm flex items-center justify-between px-8"
       style="padding-bottom: calc(20px + env(safe-area-inset-bottom)); padding-top: 16px;"
     >
-      <!-- Left Side: Native Camera + Gallery -->
+      <!-- Left Side: Gallery -->
       <div class="flex items-center gap-3">
-        <!-- Native Camera -->
-        <button
-          @click="openNativeCamera"
-          class="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center active:scale-90 transition-transform relative"
-        >
-          <Smartphone class="w-4 h-4 text-white" />
-        </button>
-
         <!-- Gallery Upload -->
         <button
           @click="openGallery"
-          class="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center active:scale-90 transition-transform border border-white/20"
+          class="w-12 h-12 rounded-xl bg-white/10 flex items-center justify-center active:scale-90 transition-transform border border-white/20"
         >
-          <Image class="w-4 h-4 text-white" />
+          <Image class="w-5 h-5 text-white" />
         </button>
       </div>
 
@@ -516,14 +501,6 @@ function onFileSelected(event) {
       ref="fileInputRef" 
       class="hidden" 
       accept="image/*" 
-      @change="onFileSelected" 
-    />
-    <input 
-      type="file" 
-      ref="nativeCameraRef" 
-      class="hidden" 
-      accept="image/*" 
-      capture="environment"
       @change="onFileSelected" 
     />
     </div>
