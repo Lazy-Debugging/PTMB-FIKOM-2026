@@ -27,7 +27,7 @@ const twibbonCaptionPanitia = ref('')
 
 // Form State
 const defaultFrame = { name: '', videoUrl: '', targetRole: 'all', targetGroupId: '' }
-const defaultFilter = { name: '', cssFilter: 'none', overlayUrl: '', arPlacement: 'forehead', arScale: 1.0, modelUrl: '', modelScale: 1.0, modelOffsetY: 0, targetRole: 'all', targetGroupId: '' }
+const defaultFilter = { name: '', cssFilter: 'none', overlayUrl: '', arPlacement: 'forehead', arScale: 1.0, targetRole: 'all', targetGroupId: '' }
 const frameForm = ref({ ...defaultFrame })
 const filterForm = ref({ ...defaultFilter })
 const editingFrameId = ref(null)
@@ -111,26 +111,7 @@ async function handleFilterUpload(e) {
   }
 }
 
-async function handleModelUpload(e) {
-  const file = e.target.files[0]
-  if (!file) return
 
-  if (file.size > 50 * 1024 * 1024) {
-    return toast.error('File terlalu besar (Maks 50MB)')
-  }
-
-  uploadProgress.value = true
-  try {
-    const res = await twibbonService.uploadFile(file)
-    filterForm.value.modelUrl = res.url
-    toast.success('File Model 3D berhasil diupload')
-  } catch (error) {
-    toast.error(error.message)
-  } finally {
-    uploadProgress.value = false
-    e.target.value = ''
-  }
-}
 
 async function saveFrame() {
   if (!frameForm.value.name || !frameForm.value.videoUrl) {
@@ -196,9 +177,6 @@ async function saveFilter() {
       overlayUrl: filterForm.value.overlayUrl || null,
       arPlacement: filterForm.value.arPlacement,
       arScale: filterForm.value.arScale,
-      modelUrl: filterForm.value.modelUrl || null,
-      modelScale: filterForm.value.modelScale,
-      modelOffsetY: filterForm.value.modelOffsetY,
       targetRole: filterForm.value.targetRole,
       targetGroupId: filterForm.value.targetGroupId || null
     }
@@ -546,31 +524,7 @@ onMounted(() => {
           </div>
         </div>
 
-        <div class="p-3 bg-white/5 rounded-lg border border-white/10 space-y-3">
-          <div>
-            <label class="block text-xs font-medium text-text-muted mb-1">File Model 3D AR (.glb)</label>
-            <div v-if="filterForm.modelUrl" class="mb-2 p-2 rounded-lg bg-black/30 border border-white/10 flex items-center justify-between">
-              <span class="text-xs text-white truncate max-w-[200px]">{{ filterForm.modelUrl }}</span>
-              <button @click="filterForm.modelUrl = ''" class="text-red-400 hover:text-red-300 p-1"><X class="w-4 h-4"/></button>
-            </div>
-            <div v-else class="relative h-16 rounded-lg border-2 border-dashed border-white/20 hover:border-brand/50 transition-colors flex flex-col items-center justify-center bg-black/20">
-              <input type="file" accept=".glb,model/gltf-binary" @change="handleModelUpload" :disabled="uploadProgress" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-wait" />
-              <Loader2 v-if="uploadProgress" class="w-4 h-4 text-brand animate-spin" />
-              <Upload v-else class="w-4 h-4 text-text-muted" />
-              <span class="text-[10px] text-text-muted mt-1">{{ uploadProgress ? 'Mengupload...' : 'Pilih file .glb' }}</span>
-            </div>
-          </div>
-          <div class="grid grid-cols-2 gap-3" v-if="filterForm.modelUrl">
-            <div>
-              <label class="block text-xs font-medium text-text-muted mb-1">Offset Y (Tinggi)</label>
-              <input v-model.number="filterForm.modelOffsetY" type="number" step="0.1" class="w-full h-8 px-2 rounded-lg bg-black/30 border border-white/10 text-xs text-white focus:border-brand outline-none" />
-            </div>
-            <div>
-              <label class="block text-xs font-medium text-text-muted mb-1">Scale (Default 1.0)</label>
-              <input v-model.number="filterForm.modelScale" type="number" step="0.1" class="w-full h-8 px-2 rounded-lg bg-black/30 border border-white/10 text-xs text-white focus:border-brand outline-none" />
-            </div>
-          </div>
-        </div>
+
 
         <div class="grid grid-cols-2 gap-3">
           <div>
