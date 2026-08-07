@@ -349,7 +349,7 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- Filter Carousel Layer -->
-    <div v-if="showCarousel" class="absolute bottom-[112px] left-0 right-0 z-[60] pb-[env(safe-area-inset-bottom)]">
+    <div v-if="showCarousel" class="absolute bottom-[112px] landscape:bottom-4 left-0 right-0 landscape:right-32 z-[60] pb-[env(safe-area-inset-bottom)]">
       <FilterCarousel
         :filters="filters"
         :photo-url="null"

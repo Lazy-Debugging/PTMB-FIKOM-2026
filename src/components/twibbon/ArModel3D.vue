@@ -86,7 +86,15 @@ function loadModel() {
       // Center the model's geometry
       const box = new THREE.Box3().setFromObject(model)
       const center = box.getCenter(new THREE.Vector3())
-      model.position.sub(center) // Center it
+      
+      // Normalize model size to a fixed physical size (e.g., 3 units)
+      const size = box.getSize(new THREE.Vector3())
+      const maxDim = Math.max(size.x, size.y, size.z)
+      const targetSize = 3
+      const scaleToFit = targetSize / (maxDim || 1)
+      model.scale.set(scaleToFit, scaleToFit, scaleToFit)
+      
+      model.position.sub(center.multiplyScalar(scaleToFit)) // Center it
 
       // Add it to a container so we can scale/rotate the container easily
       const container = new THREE.Group()
