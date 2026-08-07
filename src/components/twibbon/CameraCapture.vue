@@ -382,7 +382,7 @@ function onFileSelected(event) {
     </div>
 
     <!-- Main camera area (takes remaining space) -->
-    <div class="flex-1 w-full flex flex-col justify-center items-center overflow-hidden bg-black">
+    <div class="flex-1 relative w-full flex flex-col justify-center items-center overflow-hidden bg-black">
       <div 
         class="camera-viewport relative w-full overflow-hidden mx-auto shadow-2xl"
         :style="{

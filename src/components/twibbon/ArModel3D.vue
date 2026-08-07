@@ -147,6 +147,9 @@ function updateModelTransform() {
   const visibleWidth = visibleHeight * aspect
   const mirrorMultiplier = props.facingMode === 'user' ? -1 : 1
 
+  const clientW = canvasRef.value ? canvasRef.value.clientWidth : props.containerWidth
+  const clientH = canvasRef.value ? canvasRef.value.clientHeight : props.containerHeight
+
   // If face tracking data exists, use it as base position
   if (faceData.value) {
     // faceData.x and y are normalized (0 to 1) based on raw video feed.
@@ -174,9 +177,6 @@ function updateModelTransform() {
   } else {
     // Manual placement only
     model.scale.set(finalScale, finalScale, finalScale)
-
-    const clientW = canvasRef.value ? canvasRef.value.clientWidth : props.containerWidth
-    const clientH = canvasRef.value ? canvasRef.value.clientHeight : props.containerHeight
 
     const normalizedX = (transform.value.x / clientW) * visibleWidth
     const normalizedY = -(transform.value.y / clientH) * visibleHeight
