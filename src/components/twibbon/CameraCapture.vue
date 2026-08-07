@@ -240,16 +240,12 @@ async function startCamera() {
   }
 
   try {
-    // We request maximum resolution for the best FOV.
-    const idealW = 3072
-    const idealH = 4096
-    const aspect = 3/4
+    // We request maximum resolution, browser will maintain aspect ratio
     const constraints = {
       video: {
         facingMode: facingMode.value,
-        width: { ideal: idealW },
-        height: { ideal: idealH },
-        aspectRatio: { ideal: aspect }
+        width: { ideal: 4096 },
+        height: { ideal: 4096 }
       },
       audio: false,
     }
@@ -385,7 +381,7 @@ function onFileSelected(event) {
           playsinline
           muted
           autoplay
-          class="absolute inset-0 w-full h-full object-cover"
+          class="absolute inset-0 w-full h-full object-contain"
           :class="facingMode === 'user' ? 'mirror' : ''"
           :style="{ filter: activeFilter && activeFilter !== 'none' ? activeFilter : 'none' }"
         />
@@ -394,7 +390,7 @@ function onFileSelected(event) {
         <canvas
           v-show="isArEnabled"
           ref="arCanvasRef"
-          class="absolute inset-0 w-full h-full object-cover pointer-events-none z-10"
+          class="absolute inset-0 w-full h-full object-contain pointer-events-none z-10"
           :class="facingMode === 'user' ? 'mirror' : ''"
         />
 
