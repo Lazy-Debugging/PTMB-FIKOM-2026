@@ -140,7 +140,30 @@ function drawArOverlay() {
             const assetHeight = assetWidth * aspect
             
             let x = 0, y = 0
-            if (placement === 'forehead') {
+            let isCheeks = false
+            
+            if (placement === 'cheeks') {
+              isCheeks = true
+              // Left cheek (205) and Right cheek (425)
+              const leftCheek = landmarks[205]
+              const rightCheek = landmarks[425]
+              
+              if (leftCheek && rightCheek) {
+                // Draw left cheek
+                ctx.save()
+                ctx.translate(leftCheek.x * canvas.width, leftCheek.y * canvas.height)
+                ctx.rotate(angle)
+                ctx.drawImage(filterImage, -assetWidth/2, -assetHeight/2, assetWidth, assetHeight)
+                ctx.restore()
+
+                // Draw right cheek (without mirroring so text is readable)
+                ctx.save()
+                ctx.translate(rightCheek.x * canvas.width, rightCheek.y * canvas.height)
+                ctx.rotate(angle)
+                ctx.drawImage(filterImage, -assetWidth/2, -assetHeight/2, assetWidth, assetHeight)
+                ctx.restore()
+              }
+            } else if (placement === 'forehead') {
               const forehead = landmarks[10]
               x = forehead.x * canvas.width
               y = forehead.y * canvas.height - (assetHeight * 0.5)
@@ -162,11 +185,13 @@ function drawArOverlay() {
               y = noseTip.y * canvas.height
             }
             
-            ctx.save()
-            ctx.translate(x, y)
-            ctx.rotate(angle)
-            ctx.drawImage(filterImage, -assetWidth/2, -assetHeight/2, assetWidth, assetHeight)
-            ctx.restore()
+            if (!isCheeks) {
+              ctx.save()
+              ctx.translate(x, y)
+              ctx.rotate(angle)
+              ctx.drawImage(filterImage, -assetWidth/2, -assetHeight/2, assetWidth, assetHeight)
+              ctx.restore()
+            }
             }
           }
         }
