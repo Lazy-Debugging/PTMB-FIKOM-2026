@@ -2,6 +2,8 @@
 import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
+import { RotateCw, MoveVertical, Maximize2 } from 'lucide-vue-next'
 
 const props = defineProps({
   modelUrl: { type: String, required: true },
@@ -29,12 +31,16 @@ const transform = ref({
 const touchState = ref({
   isDragging: false,
   startX: 0,
-  startY: 0,
-  startScale: 1,
-  startDist: 0,
-  startRotation: 0,
-  startAngle: 0
+  startY: 0
 })
+
+// UI Toggle
+const showControls = ref(true)
+
+// Sliders mapping
+function onSliderChange() {
+  updateModelTransform()
+}
 
 function initThree() {
   if (!canvasRef.value) return
@@ -52,7 +58,8 @@ function initThree() {
   renderer = new THREE.WebGLRenderer({
     canvas: canvasRef.value,
     alpha: true, // Transparent background
-    antialias: true
+    antialias: true,
+    preserveDrawingBuffer: true // CRITICAL: Allows capturing the canvas via drawImage
   })
   renderer.setSize(props.containerWidth, props.containerHeight)
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
@@ -76,6 +83,12 @@ function loadModel() {
   if (!props.modelUrl) return
 
   const loader = new GLTFLoader()
+  
+  // Setup DRACOLoader for compressed models
+  const dracoLoader = new DRACOLoader()
+  dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.6/')
+  loader.setDRACOLoader(dracoLoader)
+
   loader.load(
     props.modelUrl,
     (gltf) => {
@@ -142,8 +155,9 @@ function updateModelTransform() {
   model.position.y = normalizedY + props.modelOffsetY
   model.position.z = transform.value.z
 
-  // Apply rotation
-  model.rotation.y = transform.value.rotationY * mirrorMultiplier
+  // Apply rotation (slider is in degrees, so convert to radians)
+  // Also multiply by mirrorMultiplier so it feels correct when flipped
+  model.rotation.y = (transform.value.rotationY * Math.PI / 180) * mirrorMultiplier
 }
 
 function animate() {
@@ -180,52 +194,20 @@ watch(() => props.facingMode, () => {
 // --- Interaction Handlers ---
 
 function onTouchStart(e) {
-  if (e.touches.length === 1) {
+  if (e.touches.length === 1 && e.target === canvasRef.value) {
     touchState.value.isDragging = true
     touchState.value.startX = e.touches[0].clientX - transform.value.x
     touchState.value.startY = e.touches[0].clientY - transform.value.y
-  } else if (e.touches.length === 2) {
-    touchState.value.isDragging = false
-    
-    // Zoom dist
-    const dx = e.touches[0].clientX - e.touches[1].clientX
-    const dy = e.touches[0].clientY - e.touches[1].clientY
-    touchState.value.startDist = Math.sqrt(dx * dx + dy * dy)
-    touchState.value.startScale = transform.value.scale
-
-    // Rotation angle
-    touchState.value.startAngle = Math.atan2(dy, dx)
-    touchState.value.startRotation = transform.value.rotationY
   }
 }
 
 function onTouchMove(e) {
-  e.preventDefault() // prevent scrolling
-  if (!model) return
+  if (!model || !touchState.value.isDragging) return
 
-  if (e.touches.length === 1 && touchState.value.isDragging) {
+  if (e.touches.length === 1 && e.target === canvasRef.value) {
     // Pan (move)
     transform.value.x = e.touches[0].clientX - touchState.value.startX
     transform.value.y = e.touches[0].clientY - touchState.value.startY
-    updateModelTransform()
-  } else if (e.touches.length === 2) {
-    // Pinch (zoom) & Rotate
-    const dx = e.touches[0].clientX - e.touches[1].clientX
-    const dy = e.touches[0].clientY - e.touches[1].clientY
-    
-    const dist = Math.sqrt(dx * dx + dy * dy)
-    const scaleFactor = dist / touchState.value.startDist
-    transform.value.scale = Math.max(0.2, Math.min(5, touchState.value.startScale * scaleFactor))
-
-    const currentAngle = Math.atan2(dy, dx)
-    let deltaAngle = currentAngle - touchState.value.startAngle
-    
-    // Normalize deltaAngle
-    if (deltaAngle > Math.PI) deltaAngle -= Math.PI * 2
-    else if (deltaAngle < -Math.PI) deltaAngle += Math.PI * 2
-
-    transform.value.rotationY = touchState.value.startRotation + deltaAngle
-
     updateModelTransform()
   }
 }
@@ -258,17 +240,79 @@ onBeforeUnmount(() => {
 
 <template>
   <div 
-    class="ar-model-container absolute inset-0 z-20 touch-none"
-    @touchstart="onTouchStart"
-    @touchmove="onTouchMove"
-    @touchend="onTouchEnd"
-    @touchcancel="onTouchEnd"
+    class="ar-model-container absolute inset-0 z-20 pointer-events-none"
   >
+    <!-- WebGL Canvas for 3D Rendering (Capturable) -->
     <canvas 
       ref="canvasRef" 
-      class="w-full h-full block"
+      class="w-full h-full block pointer-events-auto touch-none"
       :class="facingMode === 'user' ? 'mirror' : ''"
+      @touchstart="onTouchStart"
+      @touchmove="onTouchMove"
+      @touchend="onTouchEnd"
+      @touchcancel="onTouchEnd"
     />
+
+    <!-- Slider Controls (Overlay) -->
+    <div 
+      v-if="showControls"
+      class="absolute right-4 top-1/2 -translate-y-1/2 bg-black/60 backdrop-blur-md border border-white/20 p-4 rounded-2xl flex flex-col gap-6 pointer-events-auto shadow-2xl z-30 w-[140px]"
+    >
+      <!-- Scale Slider -->
+      <div class="flex flex-col gap-2">
+        <div class="flex items-center gap-2 text-white/80">
+          <Maximize2 class="w-4 h-4" />
+          <span class="text-xs font-medium">Ukuran</span>
+        </div>
+        <input 
+          type="range" 
+          min="0.1" 
+          max="5" 
+          step="0.05" 
+          v-model.number="transform.scale"
+          @input="onSliderChange"
+          class="w-full accent-brand"
+        />
+      </div>
+
+      <!-- Rotation Slider -->
+      <div class="flex flex-col gap-2">
+        <div class="flex items-center gap-2 text-white/80">
+          <RotateCw class="w-4 h-4" />
+          <span class="text-xs font-medium">Putar</span>
+        </div>
+        <input 
+          type="range" 
+          min="-180" 
+          max="180" 
+          step="1" 
+          v-model.number="transform.rotationY"
+          @input="onSliderChange"
+          class="w-full accent-brand"
+        />
+      </div>
+
+      <!-- Offset Z Slider (Depth/Height) -->
+      <div class="flex flex-col gap-2">
+        <div class="flex items-center gap-2 text-white/80">
+          <MoveVertical class="w-4 h-4" />
+          <span class="text-xs font-medium">Tinggi</span>
+        </div>
+        <input 
+          type="range" 
+          min="-10" 
+          max="10" 
+          step="0.1" 
+          v-model.number="transform.z"
+          @input="onSliderChange"
+          class="w-full accent-brand"
+        />
+      </div>
+      
+      <div class="text-[9px] text-center text-white/50 leading-tight">
+        Geser area layar untuk memindah karakter
+      </div>
+    </div>
   </div>
 </template>
 
