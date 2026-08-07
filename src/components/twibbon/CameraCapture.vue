@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
-import { Camera, SwitchCamera, X, Image, Sparkles, Loader2 } from 'lucide-vue-next'
+import { Camera, SwitchCamera, X, Image, Sparkles, Loader2, Smartphone } from 'lucide-vue-next'
 import { FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision'
 import FilterCarousel from './FilterCarousel.vue'
 import ArModel3D from './ArModel3D.vue'
@@ -15,6 +15,8 @@ const emit = defineEmits(['capture', 'close', 'select-filter', 'toggle-filters']
 const showCarousel = ref(false)
 const videoRef = ref(null)
 const canvasRef = ref(null)
+const fileInputRef = ref(null)
+const nativeCameraRef = ref(null)
 const stream = ref(null)
 const facingMode = ref('user') // 'user' = front, 'environment' = back
 const isReady = ref(false)
@@ -303,7 +305,7 @@ function capture() {
   } else {
     sw = vw
     sh = vw / targetAspect
-    sx = 0
+    sx = (vw - sw) / 2
     sy = (vh - sh) / 2
   }
 
@@ -312,22 +314,26 @@ function capture() {
     ctx.scale(-1, 1)
   }
 
+  // Draw video
   ctx.drawImage(video, sx, sy, sw, sh, 0, 0, OUT_W, OUT_H)
   
+  // Draw AR Canvas (2D)
   if (isArEnabled.value && arCanvasRef.value) {
     ctx.drawImage(arCanvasRef.value, sx, sy, sw, sh, 0, 0, OUT_W, OUT_H)
   }
 
+  // Draw 3D Canvas
   if (is3DModelActive.value && arModel3DRef.value) {
     const glCanvas = arModel3DRef.value.getCanvas()
     if (glCanvas) {
-      ctx.drawImage(glCanvas, 0, 0, OUT_W, OUT_H)
+      // Crop 3D canvas exactly like the video
+      ctx.drawImage(glCanvas, sx, sy, sw, sh, 0, 0, OUT_W, OUT_H)
     }
   }
 
   ctx.setTransform(1, 0, 0, 1, 0, 0)
 
-  const dataUrl = canvas.toDataURL('image/png')
+  const dataUrl = canvas.toDataURL('image/jpeg', 0.9)
   emit('capture', dataUrl)
 }
 
@@ -345,6 +351,23 @@ function openGallery() {
     reader.readAsDataURL(file)
   }
   input.click()
+}
+
+function openNativeCamera() {
+  if (nativeCameraRef.value) {
+    nativeCameraRef.value.click()
+  }
+}
+
+function onFileSelected(event) {
+  const file = event.target.files[0]
+  if (file) {
+    const reader = new FileReader()
+    reader.onload = (e) => {
+      emit('capture', e.target.result)
+    }
+    reader.readAsDataURL(file)
+  }
 }
 
 </script>
@@ -365,9 +388,15 @@ function openGallery() {
       <div class="w-10" /> <!-- Spacer -->
     </div>
 
-    <!-- Camera preview area — fixed aspect ratio but responsive to orientation -->
-    <div class="flex-1 relative flex items-center justify-center bg-black">
-      <div class="camera-viewport relative w-full max-w-full max-h-full aspect-[3/4] landscape:aspect-[4/3] bg-black overflow-hidden">
+    <!-- Main camera area (takes remaining space) -->
+    <div class="flex-1 w-full flex flex-col justify-center items-center overflow-hidden bg-black">
+      <div 
+        class="camera-viewport relative w-full overflow-hidden mx-auto shadow-2xl"
+        :style="{
+          maxWidth: isLandscape ? 'calc(100vh * 4 / 3)' : 'calc(100vh * 3 / 4)',
+          aspectRatio: isLandscape ? '4/3' : '3/4'
+        }"
+      >
         <video
           ref="videoRef"
           playsinline
@@ -394,8 +423,8 @@ function openGallery() {
           :model-scale="activeFilter?.modelScale || 1.0"
           :model-offset-y="activeFilter?.modelOffsetY || 0"
           :facing-mode="facingMode"
-          :container-width="isLandscape ? 1440 : 1080"
-          :container-height="isLandscape ? 1080 : 1440"
+          :container-width="videoRef?.videoWidth || (isLandscape ? 1440 : 1080)"
+          :container-height="videoRef?.videoHeight || (isLandscape ? 1080 : 1440)"
           @loaded="isArLoading = false"
         />
 
@@ -426,13 +455,24 @@ function openGallery() {
       class="camera-controls shrink-0 bg-black/90 backdrop-blur-sm flex items-center justify-between px-8"
       style="padding-bottom: calc(20px + env(safe-area-inset-bottom)); padding-top: 16px;"
     >
-      <!-- Gallery Upload -->
-      <button
-        @click="openGallery"
-        class="w-12 h-12 rounded-xl bg-white/10 flex items-center justify-center active:scale-90 transition-transform border border-white/20"
-      >
-        <Image class="w-5 h-5 text-white" />
-      </button>
+      <!-- Left Side: Native Camera + Gallery -->
+      <div class="flex items-center gap-3">
+        <!-- Native Camera -->
+        <button
+          @click="openNativeCamera"
+          class="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center active:scale-90 transition-transform relative"
+        >
+          <Smartphone class="w-4 h-4 text-white" />
+        </button>
+
+        <!-- Gallery Upload -->
+        <button
+          @click="openGallery"
+          class="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center active:scale-90 transition-transform border border-white/20"
+        >
+          <Image class="w-4 h-4 text-white" />
+        </button>
+      </div>
 
       <!-- Capture button (center) -->
       <button
@@ -469,6 +509,23 @@ function openGallery() {
 
     <!-- Hidden canvas for capture -->
     <canvas ref="canvasRef" class="hidden" />
+    
+    <!-- Hidden file inputs -->
+    <input 
+      type="file" 
+      ref="fileInputRef" 
+      class="hidden" 
+      accept="image/*" 
+      @change="onFileSelected" 
+    />
+    <input 
+      type="file" 
+      ref="nativeCameraRef" 
+      class="hidden" 
+      accept="image/*" 
+      capture="environment"
+      @change="onFileSelected" 
+    />
     </div>
   </Teleport>
 </template>

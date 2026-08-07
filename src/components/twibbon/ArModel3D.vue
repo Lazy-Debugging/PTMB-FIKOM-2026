@@ -279,12 +279,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="ar-model-container absolute inset-0 z-20 pointer-events-none">
+  <div class="ar-model-container absolute inset-0 z-20 pointer-events-none w-full h-full">
     <!-- WebGL Canvas -->
     <canvas 
       ref="canvasRef" 
-      class="w-full h-full block pointer-events-auto touch-none"
-      :class="facingMode === 'user' ? 'mirror' : ''"
+      class="w-full h-full block pointer-events-auto touch-none object-cover"
       @touchstart="onTouchStart"
       @touchmove="onTouchMove"
       @touchend="onTouchEnd"
