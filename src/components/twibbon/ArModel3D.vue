@@ -19,6 +19,11 @@ const emit = defineEmits(['loaded'])
 const canvasRef = ref(null)
 let scene, camera, renderer, model
 let animationFrameId = null
+let mixer = null
+const clock = new THREE.Clock()
+
+// Face tracking state
+const faceData = ref(null)
 
 // Interaction State
 const transform = ref({
@@ -107,6 +112,16 @@ function loadModel() {
       container.add(model)
       model = container
       
+      // Setup animation if available
+      if (gltf.animations && gltf.animations.length > 0) {
+        mixer = new THREE.AnimationMixer(model)
+        gltf.animations.forEach((clip) => {
+          mixer.clipAction(clip).play()
+        })
+      } else {
+        mixer = null
+      }
+      
       scene.add(model)
       
       updateModelTransform()
@@ -124,30 +139,64 @@ function updateModelTransform() {
   if (!model) return
 
   const baseScale = props.modelScale * 2
-  
   const finalScale = baseScale * transform.value.scale
-  model.scale.set(finalScale, finalScale, finalScale)
 
   const aspect = props.containerWidth / props.containerHeight
   const vFov = (camera.fov * Math.PI) / 180
   const visibleHeight = 2 * Math.tan(vFov / 2) * camera.position.z
   const visibleWidth = visibleHeight * aspect
-
-  const normalizedX = (transform.value.x / props.containerWidth) * visibleWidth
-  const normalizedY = -(transform.value.y / props.containerHeight) * visibleHeight
-
   const mirrorMultiplier = props.facingMode === 'user' ? -1 : 1
 
-  model.position.x = normalizedX * mirrorMultiplier
-  model.position.y = normalizedY + props.modelOffsetY
-  model.position.z = transform.value.z
+  // If face tracking data exists, use it as base position
+  if (faceData.value) {
+    // faceData.x and y are normalized (0 to 1) based on raw video feed.
+    const nx = faceData.value.x - 0.5
+    const ny = faceData.value.y - 0.5
 
-  model.rotation.y = (transform.value.rotationY * Math.PI / 180) * mirrorMultiplier
+    // faceData.width is relative to video width (e.g. 0.2 means 20% of width)
+    const trackedScale = (faceData.value.width / props.containerWidth) * visibleWidth * 3 * finalScale
+    model.scale.set(trackedScale, trackedScale, trackedScale)
+
+    const trackedX = nx * visibleWidth
+    const trackedY = -ny * visibleHeight
+
+    // Apply manual offsets from sliders on top of tracked position
+    const offsetX = (transform.value.x / clientW) * visibleWidth * mirrorMultiplier
+    const offsetY = -(transform.value.y / clientH) * visibleHeight
+
+    model.position.x = (trackedX * mirrorMultiplier) + offsetX
+    model.position.y = trackedY + props.modelOffsetY + offsetY
+    model.position.z = transform.value.z
+    
+    // Face rotation
+    model.rotation.y = (faceData.value.angle * mirrorMultiplier) + (transform.value.rotationY * Math.PI / 180) * mirrorMultiplier
+    model.rotation.z = faceData.value.angle * 0.5 // slight tilt
+  } else {
+    // Manual placement only
+    model.scale.set(finalScale, finalScale, finalScale)
+
+    const clientW = canvasRef.value ? canvasRef.value.clientWidth : props.containerWidth
+    const clientH = canvasRef.value ? canvasRef.value.clientHeight : props.containerHeight
+
+    const normalizedX = (transform.value.x / clientW) * visibleWidth
+    const normalizedY = -(transform.value.y / clientH) * visibleHeight
+
+    model.position.x = normalizedX * mirrorMultiplier
+    model.position.y = normalizedY + props.modelOffsetY
+    model.position.z = transform.value.z
+    model.rotation.y = (transform.value.rotationY * Math.PI / 180) * mirrorMultiplier
+    model.rotation.z = 0
+  }
 }
 
 function animate() {
   animationFrameId = requestAnimationFrame(animate)
   
+  const delta = clock.getDelta()
+  if (mixer) {
+    mixer.update(delta)
+  }
+
   if (renderer && scene && camera) {
     renderer.render(scene, camera)
   }
@@ -198,9 +247,15 @@ function onTouchEnd() {
   touchState.value.isDragging = false
 }
 
-// Expose canvas for capturing
+function updateFaceTracking(data) {
+  faceData.value = data
+  updateModelTransform()
+}
+
+// Expose canvas for capturing and face tracking method
 defineExpose({
-  getCanvas: () => canvasRef.value
+  getCanvas: () => canvasRef.value,
+  updateFaceTracking
 })
 
 const mounted = ref(false)

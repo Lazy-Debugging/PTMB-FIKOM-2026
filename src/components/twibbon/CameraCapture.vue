@@ -73,15 +73,19 @@ watch(() => props.activeFilter, async (newFilter) => {
     arCanvasRef.value.getContext('2d').clearRect(0,0, arCanvasRef.value.width, arCanvasRef.value.height)
   }
 
+  if (newFilter?.modelUrl || newFilter?.overlayUrl) {
+    if (!faceLandmarker) {
+      await initFaceTracking()
+    }
+  }
+
   if (newFilter?.modelUrl) {
     // 3D Mode
     is3DModelActive.value = true
     active3DModelUrl.value = newFilter.modelUrl
+    if (!arAnimFrame) drawArOverlay()
   } else if (newFilter?.overlayUrl) {
     // 2D Mode
-    if (!faceLandmarker) {
-      await initFaceTracking()
-    }
     isArEnabled.value = true
     filterImage = new window.Image()
     filterImage.crossOrigin = 'anonymous'
@@ -118,15 +122,39 @@ function drawArOverlay() {
       
       ctx.clearRect(0, 0, canvas.width, canvas.height)
       
-        if (results.faceLandmarks && results.faceLandmarks.length > 0 && filterImage) {
-          for (const landmarks of results.faceLandmarks) {
-            const leftEar = landmarks[234]
-            const rightEar = landmarks[454]
-            const leftEye = landmarks[33]
-            const rightEye = landmarks[263]
+        if (results.faceLandmarks && results.faceLandmarks.length > 0) {
+          const landmarks = results.faceLandmarks[0] // Primary face
+          const leftEar = landmarks[234]
+          const rightEar = landmarks[454]
+          const leftEye = landmarks[33]
+          const rightEye = landmarks[263]
+          const noseBridge = landmarks[168]
+          
+          const faceWidthNorm = Math.sqrt(Math.pow(rightEar.x - leftEar.x, 2) + Math.pow(rightEar.y - leftEar.y, 2))
+          let angle = Math.atan2(rightEye.y - leftEye.y, rightEye.x - leftEye.x)
+
+          // 3D Model Tracking
+          if (is3DModelActive.value && arModel3DRef.value) {
+            if (typeof arModel3DRef.value.updateFaceTracking === 'function') {
+              arModel3DRef.value.updateFaceTracking({
+                x: noseBridge.x,
+                y: noseBridge.y,
+                width: faceWidthNorm,
+                angle: angle
+              })
+            }
+          }
+          
+          // 2D Overlay Tracking
+          if (filterImage && isArEnabled.value) {
+            for (const landmarks of results.faceLandmarks) {
+              const leftEar = landmarks[234]
+              const rightEar = landmarks[454]
+              const leftEye = landmarks[33]
+              const rightEye = landmarks[263]
             
-            const faceWidth = Math.sqrt(Math.pow(rightEar.x - leftEar.x, 2) + Math.pow(rightEar.y - leftEar.y, 2)) * canvas.width
-            let angle = Math.atan2(rightEye.y - leftEye.y, rightEye.x - leftEye.x)
+              const faceWidth = Math.sqrt(Math.pow(rightEar.x - leftEar.x, 2) + Math.pow(rightEar.y - leftEar.y, 2)) * canvas.width
+              let angle = Math.atan2(rightEye.y - leftEye.y, rightEye.x - leftEye.x)
             
             const scale = props.activeFilter?.arScale || 1.0
             const placement = props.activeFilter?.arPlacement || 'forehead'
@@ -163,6 +191,7 @@ function drawArOverlay() {
             ctx.rotate(angle)
             ctx.drawImage(filterImage, -assetWidth/2, -assetHeight/2, assetWidth, assetHeight)
             ctx.restore()
+            }
           }
         }
     } catch (e) {
@@ -184,12 +213,15 @@ async function startCamera() {
   }
 
   try {
+    const idealW = isLandscape.value ? 1440 : 1080
+    const idealH = isLandscape.value ? 1080 : 1440
+    const aspect = isLandscape.value ? 4/3 : 3/4
     const constraints = {
       video: {
         facingMode: facingMode.value,
-        width: { ideal: 1080 },
-        height: { ideal: 1440 },
-        aspectRatio: { ideal: 3/4 }
+        width: { ideal: idealW },
+        height: { ideal: idealH },
+        aspectRatio: { ideal: aspect }
       },
       audio: false,
     }
