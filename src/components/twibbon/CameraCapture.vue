@@ -163,6 +163,18 @@ function drawArOverlay() {
                 ctx.drawImage(filterImage, -assetWidth/2, -assetHeight/2, assetWidth, assetHeight)
                 ctx.restore()
               }
+            } else if (placement === 'left_cheek') {
+              const leftCheek = landmarks[205]
+              if (leftCheek) {
+                x = leftCheek.x * canvas.width
+                y = leftCheek.y * canvas.height
+              }
+            } else if (placement === 'right_cheek') {
+              const rightCheek = landmarks[425]
+              if (rightCheek) {
+                x = rightCheek.x * canvas.width
+                y = rightCheek.y * canvas.height
+              }
             } else if (placement === 'forehead') {
               const forehead = landmarks[10]
               x = forehead.x * canvas.width

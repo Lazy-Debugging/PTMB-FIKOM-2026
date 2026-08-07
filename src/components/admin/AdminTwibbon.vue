@@ -516,6 +516,8 @@ onMounted(() => {
                 <option value="mouth">Mulut (Mouth)</option>
                 <option value="full_face">Full Face</option>
                 <option value="cheeks">Pipi Kiri & Kanan (Cheeks)</option>
+                <option value="left_cheek">Pipi Kiri (Left Cheek)</option>
+                <option value="right_cheek">Pipi Kanan (Right Cheek)</option>
               </select>
             </div>
             <div>
