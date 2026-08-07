@@ -33,11 +33,12 @@ selectedId.value = '__none__'
       @click="select(f)"
       class="flex flex-col items-center gap-1.5 shrink-0 snap-center transition-all active:scale-95"
     >
-      <!-- Preview circle -->
-      <div
-        class="w-14 h-14 rounded-full overflow-hidden border-2 transition-all"
-        :class="selectedId === f.id ? 'border-brand scale-110 shadow-lg shadow-brand/30' : 'border-white/20'"
-      >
+      <div class="relative">
+        <!-- Preview circle -->
+        <div
+          class="w-14 h-14 rounded-full overflow-hidden border-2 transition-all relative"
+          :class="selectedId === f.id ? 'border-brand scale-110 shadow-lg shadow-brand/30' : 'border-white/20'"
+        >
         <div
           v-if="photoUrl"
           class="w-full h-full bg-cover bg-center"
@@ -51,6 +52,15 @@ selectedId.value = '__none__'
           class="w-full h-full bg-gradient-to-br from-brand/40 to-royal/40"
           :style="{ filter: f.cssFilter || 'none' }"
         />
+        </div>
+        
+        <!-- 3D Badge -->
+        <div 
+          v-if="f.modelUrl" 
+          class="absolute -top-1 -right-1 bg-brand text-white text-[8px] font-bold px-1.5 py-0.5 rounded-full border border-white"
+        >
+          3D
+        </div>
       </div>
       <!-- Label -->
       <span

@@ -3,6 +3,7 @@ import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import { Camera, SwitchCamera, X, Image, Sparkles, Loader2 } from 'lucide-vue-next'
 import { FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision'
 import FilterCarousel from './FilterCarousel.vue'
+import ArModel3D from './ArModel3D.vue'
 
 const props = defineProps({
   activeFilter: { type: Object, default: () => ({ cssFilter: 'none' }) },
@@ -22,11 +23,14 @@ const error = ref(null)
 const arCanvasRef = ref(null)
 const isArEnabled = ref(false)
 const isArLoading = ref(false)
+const is3DModelActive = ref(false)
+const active3DModelUrl = ref(null)
 
 let faceLandmarker = null
 let arAnimFrame = null
 let lastVideoTime = -1
 let filterImage = null
+const arModel3DRef = ref(null)
 
 async function initFaceTracking() {
   if (faceLandmarker) return
@@ -52,7 +56,25 @@ async function initFaceTracking() {
 }
 
 watch(() => props.activeFilter, async (newFilter) => {
-  if (newFilter?.overlayUrl) {
+  // Reset modes
+  isArEnabled.value = false
+  is3DModelActive.value = false
+  active3DModelUrl.value = null
+
+  if (arAnimFrame) {
+    cancelAnimationFrame(arAnimFrame)
+    arAnimFrame = null
+  }
+  if (arCanvasRef.value) {
+    arCanvasRef.value.getContext('2d').clearRect(0,0, arCanvasRef.value.width, arCanvasRef.value.height)
+  }
+
+  if (newFilter?.modelUrl) {
+    // 3D Mode
+    is3DModelActive.value = true
+    active3DModelUrl.value = newFilter.modelUrl
+  } else if (newFilter?.overlayUrl) {
+    // 2D Mode
     if (!faceLandmarker) {
       await initFaceTracking()
     }
@@ -63,15 +85,6 @@ watch(() => props.activeFilter, async (newFilter) => {
       if (!arAnimFrame) drawArOverlay()
     }
     filterImage.src = newFilter.overlayUrl
-  } else {
-    isArEnabled.value = false
-    if (arAnimFrame) {
-      cancelAnimationFrame(arAnimFrame)
-      arAnimFrame = null
-    }
-    if (arCanvasRef.value) {
-       arCanvasRef.value.getContext('2d').clearRect(0,0, arCanvasRef.value.width, arCanvasRef.value.height)
-    }
   }
 }, { deep: true, immediate: true })
 
@@ -232,6 +245,15 @@ function capture() {
     ctx.drawImage(arCanvasRef.value, sx, sy, cropSize, cropSize, 0, 0, size, size)
   }
 
+  // Draw 3D model if active
+  if (is3DModelActive.value && arModel3DRef.value) {
+    const glCanvas = arModel3DRef.value.getCanvas()
+    if (glCanvas) {
+      // glCanvas is full video size, crop it just like the video
+      ctx.drawImage(glCanvas, sx, sy, cropSize, cropSize, 0, 0, size, size)
+    }
+  }
+
   // Reset transforms
   ctx.setTransform(1, 0, 0, 1, 0, 0)
 
@@ -295,11 +317,25 @@ onBeforeUnmount(() => {
           :style="{ filter: activeFilter && activeFilter !== 'none' ? activeFilter : 'none' }"
         />
         
-        <!-- AR Overlay Canvas -->
+        <!-- AR Overlay Canvas (2D) -->
         <canvas
+          v-show="isArEnabled"
           ref="arCanvasRef"
           class="absolute inset-0 w-full h-full object-cover pointer-events-none z-10"
           :class="facingMode === 'user' ? 'mirror' : ''"
+        />
+
+        <!-- 3D Model Renderer -->
+        <ArModel3D
+          v-if="is3DModelActive"
+          ref="arModel3DRef"
+          :model-url="active3DModelUrl"
+          :model-scale="activeFilter?.modelScale || 1.0"
+          :model-offset-y="activeFilter?.modelOffsetY || 0"
+          :facing-mode="facingMode"
+          :container-width="videoRef?.videoWidth || 1080"
+          :container-height="videoRef?.videoHeight || 1080"
+          @loaded="isArLoading = false"
         />
 
         <!-- Error state -->

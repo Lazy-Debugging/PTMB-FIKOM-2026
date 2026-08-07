@@ -47,7 +47,7 @@ twibbonRoutes.get('/filters', requireAuth, async (c) => {
 
   let query = supabase
     .from('twibbon_filters')
-    .select('id, name, css_filter, overlay_url, target_role, target_group_id, is_active, ar_placement, ar_scale')
+    .select('id, name, css_filter, overlay_url, target_role, target_group_id, is_active, ar_placement, ar_scale, model_url, model_scale, model_offset_y')
     .eq('is_active', true)
 
   if (user.role === 'participant') {
@@ -79,6 +79,9 @@ twibbonRoutes.get('/filters', requireAuth, async (c) => {
     overlayUrl: f.overlay_url,
     arPlacement: f.ar_placement,
     arScale: f.ar_scale,
+    modelUrl: f.model_url,
+    modelScale: f.model_scale,
+    modelOffsetY: f.model_offset_y,
     targetRole: f.target_role,
     targetGroupId: f.target_group_id,
   })))
@@ -214,6 +217,9 @@ twibbonAdminRoutes.get('/filters', requireAdmin, async (c) => {
     overlayUrl: f.overlay_url,
     arPlacement: f.ar_placement,
     arScale: f.ar_scale,
+    modelUrl: f.model_url,
+    modelScale: f.model_scale,
+    modelOffsetY: f.model_offset_y,
     targetRole: f.target_role,
     targetGroupId: f.target_group_id,
     targetGroupName: f.groups?.name || null,
@@ -230,6 +236,9 @@ twibbonAdminRoutes.post('/filters', requireAdmin, async (c) => {
     overlayUrl?: string
     arPlacement?: string
     arScale?: number
+    modelUrl?: string
+    modelScale?: number
+    modelOffsetY?: number
     targetRole?: string
     targetGroupId?: string
   }>()
@@ -245,6 +254,9 @@ twibbonAdminRoutes.post('/filters', requireAdmin, async (c) => {
       overlay_url: body.overlayUrl?.trim() || null,
       ar_placement: body.arPlacement?.trim() || 'forehead',
       ar_scale: body.arScale || 1.0,
+      model_url: body.modelUrl?.trim() || null,
+      model_scale: body.modelScale || 1.0,
+      model_offset_y: body.modelOffsetY || 0,
       target_role: body.targetRole || 'all',
       target_group_id: body.targetGroupId || null,
       is_active: true,
@@ -265,6 +277,9 @@ twibbonAdminRoutes.put('/filters/:id', requireAdmin, async (c) => {
     overlayUrl?: string | null
     arPlacement?: string
     arScale?: number
+    modelUrl?: string | null
+    modelScale?: number
+    modelOffsetY?: number
     targetRole?: string
     targetGroupId?: string | null
     isActive?: boolean
@@ -276,6 +291,9 @@ twibbonAdminRoutes.put('/filters/:id', requireAdmin, async (c) => {
   if (body.overlayUrl !== undefined) updates.overlay_url = body.overlayUrl?.trim() || null
   if (body.arPlacement !== undefined) updates.ar_placement = body.arPlacement.trim()
   if (body.arScale !== undefined) updates.ar_scale = body.arScale
+  if (body.modelUrl !== undefined) updates.model_url = body.modelUrl?.trim() || null
+  if (body.modelScale !== undefined) updates.model_scale = body.modelScale
+  if (body.modelOffsetY !== undefined) updates.model_offset_y = body.modelOffsetY
   if (body.targetRole !== undefined) updates.target_role = body.targetRole
   if (body.targetGroupId !== undefined) updates.target_group_id = body.targetGroupId || null
   if (body.isActive !== undefined) updates.is_active = body.isActive
