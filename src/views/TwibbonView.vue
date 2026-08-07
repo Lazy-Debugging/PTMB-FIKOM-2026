@@ -111,7 +111,7 @@ onMounted(() => {
               @click="selectedFrame = frame"
             >
               <!-- Video thumbnail preview -->
-              <div class="aspect-square rounded-xl overflow-hidden bg-base-dark mb-2 relative">
+              <div class="aspect-square rounded-xl overflow-hidden bg-base-dark mb-2 relative" @contextmenu.prevent style="-webkit-touch-callout: none;">
                 <video
                   :src="frame.videoUrl"
                   muted
@@ -120,6 +120,7 @@ onMounted(() => {
                   loop
                   oncontextmenu="return false;"
                   class="w-full h-full object-cover pointer-events-none select-none"
+                  draggable="false"
                 />
                 <div
                   v-if="selectedFrame?.id === frame.id"

@@ -301,10 +301,27 @@ async function downloadImage() {
 }
 
 function downloadRawImage() {
-  const a = document.createElement('a')
-  a.href = props.photoUrl
-  a.download = `mentahan_ptmb_${Date.now()}.png`
-  a.click()
+  try {
+    // Convert data URL to Blob for reliable mobile download
+    const byteString = atob(props.photoUrl.split(',')[1])
+    const mimeString = props.photoUrl.split(',')[0].split(':')[1].split(';')[0]
+    const ab = new ArrayBuffer(byteString.length)
+    const ia = new Uint8Array(ab)
+    for (let i = 0; i < byteString.length; i++) {
+      ia[i] = byteString.charCodeAt(i)
+    }
+    const blob = new Blob([ab], { type: mimeString })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `mentahan_ptmb_${Date.now()}.png`
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
+  } catch (e) {
+    console.error('Download mentahan gagal:', e)
+  }
 }
 
 // ===== Download as video =====

@@ -32,6 +32,10 @@ let lastVideoTime = -1
 let filterImage = null
 const arModel3DRef = ref(null)
 
+// Fixed output dimensions (4:3 portrait)
+const OUTPUT_W = 1080
+const OUTPUT_H = 1440
+
 async function initFaceTracking() {
   if (faceLandmarker) return
   isArLoading.value = true
@@ -184,7 +188,8 @@ async function startCamera() {
       video: {
         facingMode: facingMode.value,
         width: { ideal: 1080 },
-        height: { ideal: 1080 },
+        height: { ideal: 1440 },
+        aspectRatio: { ideal: 3/4 }
       },
       audio: false,
     }
@@ -216,8 +221,10 @@ function capture() {
   const canvas = canvasRef.value
   const vw = video.videoWidth
   const vh = video.videoHeight
-  canvas.width = vw
-  canvas.height = vh
+
+  // Output is always 1080x1440 (4:3 portrait)
+  canvas.width = OUTPUT_W
+  canvas.height = OUTPUT_H
 
   const ctx = canvas.getContext('2d')
 
@@ -226,23 +233,44 @@ function capture() {
     ctx.filter = props.activeFilter
   }
 
+  // Calculate center-crop of video to fit 3:4 aspect ratio
+  const targetAspect = OUTPUT_W / OUTPUT_H // 0.75
+  const videoAspect = vw / vh
+
+  let sx, sy, sw, sh
+  if (videoAspect > targetAspect) {
+    // Video is wider than target — crop sides
+    sh = vh
+    sw = vh * targetAspect
+    sx = (vw - sw) / 2
+    sy = 0
+  } else {
+    // Video is taller than target — crop top/bottom
+    sw = vw
+    sh = vw / targetAspect
+    sx = 0
+    sy = (vh - sh) / 2
+  }
+
   // Mirror if front camera
   if (facingMode.value === 'user') {
-    ctx.translate(vw, 0)
+    ctx.translate(OUTPUT_W, 0)
     ctx.scale(-1, 1)
   }
 
-  ctx.drawImage(video, 0, 0, vw, vh)
+  ctx.drawImage(video, sx, sy, sw, sh, 0, 0, OUTPUT_W, OUTPUT_H)
   
+  // Draw 2D AR overlay
   if (isArEnabled.value && arCanvasRef.value) {
-    ctx.drawImage(arCanvasRef.value, 0, 0, vw, vh)
+    // AR canvas matches video dimensions, so crop the same region
+    ctx.drawImage(arCanvasRef.value, sx, sy, sw, sh, 0, 0, OUTPUT_W, OUTPUT_H)
   }
 
-  // Draw 3D model if active
+  // Draw 3D model — the ArModel3D canvas is already rendered at OUTPUT_W x OUTPUT_H
   if (is3DModelActive.value && arModel3DRef.value) {
     const glCanvas = arModel3DRef.value.getCanvas()
     if (glCanvas) {
-      ctx.drawImage(glCanvas, 0, 0, vw, vh)
+      ctx.drawImage(glCanvas, 0, 0, OUTPUT_W, OUTPUT_H)
     }
   }
 
@@ -286,19 +314,23 @@ onBeforeUnmount(() => {
 
 <template>
   <Teleport to="body">
-    <div class="camera-wrapper fixed inset-0 z-[100] bg-black flex flex-col landscape:flex-row">
-    <!-- Close button -->
-    <button
-      @click="$emit('close')"
-      class="absolute top-4 left-4 z-20 w-10 h-10 rounded-full bg-black/50 flex items-center justify-center active:scale-90 transition-transform"
-      style="top: calc(16px + env(safe-area-inset-top))"
-    >
-      <X class="w-5 h-5 text-white" />
-    </button>
+    <div class="camera-wrapper fixed inset-0 z-[100] bg-black flex flex-col" @contextmenu.prevent>
 
-    <!-- Camera preview -->
-    <div class="flex-1 relative flex flex-col items-center justify-center">
-      <div class="relative w-full h-full overflow-hidden bg-black">
+    <!-- Top bar -->
+    <div class="camera-topbar shrink-0 flex items-center justify-between px-4 bg-black/90 backdrop-blur-sm" style="padding-top: calc(8px + env(safe-area-inset-top)); padding-bottom: 8px;">
+      <button
+        @click="$emit('close')"
+        class="w-10 h-10 rounded-full flex items-center justify-center active:scale-90 transition-transform"
+      >
+        <X class="w-5 h-5 text-white" />
+      </button>
+      <div class="text-white/60 text-xs font-medium tracking-wider">FOTO</div>
+      <div class="w-10" /> <!-- Spacer -->
+    </div>
+
+    <!-- Camera preview area — fixed 3:4 aspect ratio -->
+    <div class="flex-1 relative flex items-center justify-center bg-black overflow-hidden">
+      <div class="camera-viewport relative aspect-[3/4] h-full max-h-full max-w-full overflow-hidden bg-black">
         <video
           ref="videoRef"
           playsinline
@@ -317,7 +349,7 @@ onBeforeUnmount(() => {
           :class="facingMode === 'user' ? 'mirror' : ''"
         />
 
-        <!-- 3D Model Renderer -->
+        <!-- 3D Model Renderer — uses fixed OUTPUT dimensions -->
         <ArModel3D
           v-if="is3DModelActive"
           ref="arModel3DRef"
@@ -325,8 +357,8 @@ onBeforeUnmount(() => {
           :model-scale="activeFilter?.modelScale || 1.0"
           :model-offset-y="activeFilter?.modelOffsetY || 0"
           :facing-mode="facingMode"
-          :container-width="videoRef?.videoWidth || 1080"
-          :container-height="videoRef?.videoHeight || 1080"
+          :container-width="1080"
+          :container-height="1440"
           @loaded="isArLoading = false"
         />
 
@@ -337,58 +369,62 @@ onBeforeUnmount(() => {
             <p class="text-sm text-text-muted">{{ error }}</p>
           </div>
         </div>
+
+        <!-- Filter Carousel Layer — inside the viewport -->
+        <div v-if="showCarousel" class="absolute bottom-3 left-0 right-0 z-[60]">
+          <FilterCarousel
+            :filters="filters"
+            :photo-url="null"
+            @select="emit('select-filter', $event)"
+          />
+        </div>
       </div>
     </div>
 
-    <!-- Filter Carousel Layer -->
-    <div v-if="showCarousel" class="absolute bottom-[112px] landscape:bottom-4 left-0 right-0 landscape:right-32 z-[60] pb-[env(safe-area-inset-bottom)]">
-      <FilterCarousel
-        :filters="filters"
-        :photo-url="null"
-        @select="emit('select-filter', $event)"
-      />
-    </div>
-
-    <!-- Bottom/Side controls -->
+    <!-- Bottom controls (iOS-style) -->
     <div 
-      class="shrink-0 flex items-center justify-center gap-6 pb-[calc(32px+env(safe-area-inset-bottom))] pt-4 px-6 landscape:flex-col landscape:h-full landscape:w-32 landscape:pb-[env(safe-area-inset-bottom)] landscape:pr-[calc(32px+env(safe-area-inset-right))] landscape:pt-0"
+      class="camera-controls shrink-0 bg-black/90 backdrop-blur-sm flex items-center justify-between px-8"
+      style="padding-bottom: calc(20px + env(safe-area-inset-bottom)); padding-top: 16px;"
     >
       <!-- Gallery Upload -->
       <button
         @click="openGallery"
-        class="w-12 h-12 rounded-full bg-white/15 flex items-center justify-center active:scale-90 transition-transform"
+        class="w-12 h-12 rounded-xl bg-white/10 flex items-center justify-center active:scale-90 transition-transform border border-white/20"
       >
         <Image class="w-5 h-5 text-white" />
       </button>
 
-      <!-- Toggle Filters (AR & Color) -->
-      <button
-        @click="showCarousel = !showCarousel"
-        class="w-12 h-12 rounded-full flex items-center justify-center active:scale-90 transition-all relative overflow-hidden z-50"
-        :class="showCarousel ? 'bg-brand' : 'bg-white/15'"
-      >
-        <Sparkles class="w-5 h-5 text-white" />
-        <div v-if="isArLoading" class="absolute inset-0 flex items-center justify-center bg-black/50">
-          <Loader2 class="w-4 h-4 text-white animate-spin" />
-        </div>
-      </button>
-
-      <!-- Capture button -->
+      <!-- Capture button (center) -->
       <button
         @click="capture"
         :disabled="!isReady"
-        class="w-[72px] h-[72px] rounded-full border-4 border-white flex items-center justify-center active:scale-90 transition-transform disabled:opacity-30"
+        class="w-[72px] h-[72px] rounded-full border-[3px] border-white flex items-center justify-center active:scale-90 transition-transform disabled:opacity-30"
       >
-        <div class="w-[58px] h-[58px] rounded-full bg-white" />
+        <div class="w-[60px] h-[60px] rounded-full bg-white" />
       </button>
 
-      <!-- Toggle camera -->
-      <button
-        @click="toggleCamera"
-        class="w-12 h-12 rounded-full bg-white/15 flex items-center justify-center active:scale-90 transition-transform"
-      >
-        <SwitchCamera class="w-5 h-5 text-white" />
-      </button>
+      <!-- Right side: Toggle Filter + Flip Camera -->
+      <div class="flex items-center gap-3">
+        <!-- Toggle Filters -->
+        <button
+          @click="showCarousel = !showCarousel"
+          class="w-10 h-10 rounded-full flex items-center justify-center active:scale-90 transition-all relative overflow-hidden"
+          :class="showCarousel ? 'bg-brand' : 'bg-white/10'"
+        >
+          <Sparkles class="w-4 h-4 text-white" />
+          <div v-if="isArLoading" class="absolute inset-0 flex items-center justify-center bg-black/50">
+            <Loader2 class="w-3 h-3 text-white animate-spin" />
+          </div>
+        </button>
+
+        <!-- Toggle camera -->
+        <button
+          @click="toggleCamera"
+          class="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center active:scale-90 transition-transform"
+        >
+          <SwitchCamera class="w-4 h-4 text-white" />
+        </button>
+      </div>
     </div>
 
     <!-- Hidden canvas for capture -->

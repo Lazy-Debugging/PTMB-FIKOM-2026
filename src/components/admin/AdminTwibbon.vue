@@ -349,8 +349,8 @@ onMounted(() => {
 
       <GlassSurface v-for="frame in frames" :key="frame.id" level="1" class="overflow-hidden border border-white/10 flex flex-col">
         <!-- Video Preview -->
-        <div class="aspect-square bg-black/40 relative">
-          <video :src="frame.videoUrl" muted loop autoplay playsinline class="w-full h-full object-cover" crossorigin="anonymous" />
+        <div class="aspect-square bg-black/40 relative" @contextmenu.prevent style="-webkit-touch-callout: none;">
+          <video :src="frame.videoUrl" muted loop autoplay playsinline class="w-full h-full object-cover pointer-events-none select-none" crossorigin="anonymous" draggable="false" oncontextmenu="return false;" />
           <div class="absolute top-2 right-2 flex gap-1">
             <span class="px-2 py-1 text-[10px] font-bold rounded bg-black/60 text-white backdrop-blur">
               {{ frame.targetRole.toUpperCase() }}

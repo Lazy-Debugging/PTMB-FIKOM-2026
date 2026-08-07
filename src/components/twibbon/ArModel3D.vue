@@ -3,14 +3,14 @@ import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
-import { RotateCw, MoveVertical, Maximize2 } from 'lucide-vue-next'
+import { Maximize2, RotateCw, ArrowUpDown } from 'lucide-vue-next'
 
 const props = defineProps({
   modelUrl: { type: String, required: true },
   modelScale: { type: Number, default: 1.0 },
   modelOffsetY: { type: Number, default: 0 },
   containerWidth: { type: Number, default: 1080 },
-  containerHeight: { type: Number, default: 1080 },
+  containerHeight: { type: Number, default: 1440 },
   facingMode: { type: String, default: 'user' }
 })
 
@@ -24,7 +24,7 @@ let animationFrameId = null
 const transform = ref({
   x: 0,
   y: 0,
-  z: 0, // for scale/distance
+  z: 0,
   scale: 1,
   rotationY: 0
 })
@@ -34,10 +34,13 @@ const touchState = ref({
   startY: 0
 })
 
-// UI Toggle
-const showControls = ref(true)
+// Active slider tab ('scale' | 'rotate' | 'height' | null)
+const activeSlider = ref(null)
 
-// Sliders mapping
+function toggleSlider(type) {
+  activeSlider.value = activeSlider.value === type ? null : type
+}
+
 function onSliderChange() {
   updateModelTransform()
 }
@@ -45,26 +48,20 @@ function onSliderChange() {
 function initThree() {
   if (!canvasRef.value) return
 
-  // 1. Setup Scene
   scene = new THREE.Scene()
 
-  // 2. Setup Camera
-  // Using an OrthographicCamera or PerspectiveCamera. 
-  // Let's use PerspectiveCamera so it has some depth.
   camera = new THREE.PerspectiveCamera(45, props.containerWidth / props.containerHeight, 0.1, 1000)
   camera.position.z = 10
 
-  // 3. Setup Renderer
   renderer = new THREE.WebGLRenderer({
     canvas: canvasRef.value,
-    alpha: true, // Transparent background
+    alpha: true,
     antialias: true,
-    preserveDrawingBuffer: true // CRITICAL: Allows capturing the canvas via drawImage
+    preserveDrawingBuffer: true
   })
   renderer.setSize(props.containerWidth, props.containerHeight)
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
 
-  // 4. Setup Lighting
   const ambientLight = new THREE.AmbientLight(0xffffff, 0.6)
   scene.add(ambientLight)
 
@@ -72,10 +69,7 @@ function initThree() {
   directionalLight.position.set(0, 10, 10)
   scene.add(directionalLight)
 
-  // 5. Load Model
   loadModel()
-
-  // 6. Start Render Loop
   animate()
 }
 
@@ -84,7 +78,6 @@ function loadModel() {
 
   const loader = new GLTFLoader()
   
-  // Setup DRACOLoader for compressed models
   const dracoLoader = new DRACOLoader()
   dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.6/')
   loader.setDRACOLoader(dracoLoader)
@@ -100,23 +93,22 @@ function loadModel() {
       const box = new THREE.Box3().setFromObject(model)
       const center = box.getCenter(new THREE.Vector3())
       
-      // Normalize model size to a fixed physical size (e.g., 3 units)
+      // Normalize model size to a fixed physical size
       const size = box.getSize(new THREE.Vector3())
       const maxDim = Math.max(size.x, size.y, size.z)
       const targetSize = 3
       const scaleToFit = targetSize / (maxDim || 1)
       model.scale.set(scaleToFit, scaleToFit, scaleToFit)
       
-      model.position.sub(center.multiplyScalar(scaleToFit)) // Center it
+      model.position.sub(center.multiplyScalar(scaleToFit))
 
-      // Add it to a container so we can scale/rotate the container easily
+      // Add container group for easy transform
       const container = new THREE.Group()
       container.add(model)
       model = container
       
       scene.add(model)
       
-      // Initial transform
       updateModelTransform()
       
       emit('loaded')
@@ -131,15 +123,11 @@ function loadModel() {
 function updateModelTransform() {
   if (!model) return
 
-  const baseScale = props.modelScale * 2 // Arbitrary base multiplier to look good initially
+  const baseScale = props.modelScale * 2
   
-  // Apply scale
   const finalScale = baseScale * transform.value.scale
   model.scale.set(finalScale, finalScale, finalScale)
 
-  // Apply position
-  // Convert 2D pixel coordinates (drag) to 3D space roughly
-  // The camera sees X from roughly -5 to 5, Y from -5 to 5 at Z=10
   const aspect = props.containerWidth / props.containerHeight
   const vFov = (camera.fov * Math.PI) / 180
   const visibleHeight = 2 * Math.tan(vFov / 2) * camera.position.z
@@ -148,15 +136,12 @@ function updateModelTransform() {
   const normalizedX = (transform.value.x / props.containerWidth) * visibleWidth
   const normalizedY = -(transform.value.y / props.containerHeight) * visibleHeight
 
-  // apply flip for front camera if needed
   const mirrorMultiplier = props.facingMode === 'user' ? -1 : 1
 
   model.position.x = normalizedX * mirrorMultiplier
   model.position.y = normalizedY + props.modelOffsetY
   model.position.z = transform.value.z
 
-  // Apply rotation (slider is in degrees, so convert to radians)
-  // Also multiply by mirrorMultiplier so it feels correct when flipped
   model.rotation.y = (transform.value.rotationY * Math.PI / 180) * mirrorMultiplier
 }
 
@@ -168,7 +153,6 @@ function animate() {
   }
 }
 
-// Watchers for props that might change dynamically
 watch([() => props.modelUrl, () => props.modelScale, () => props.modelOffsetY], () => {
   if (props.modelUrl) {
     loadModel()
@@ -191,8 +175,7 @@ watch(() => props.facingMode, () => {
   updateModelTransform()
 })
 
-// --- Interaction Handlers ---
-
+// --- Touch drag on canvas ---
 function onTouchStart(e) {
   if (e.touches.length === 1 && e.target === canvasRef.value) {
     touchState.value.isDragging = true
@@ -205,7 +188,6 @@ function onTouchMove(e) {
   if (!model || !touchState.value.isDragging) return
 
   if (e.touches.length === 1 && e.target === canvasRef.value) {
-    // Pan (move)
     transform.value.x = e.touches[0].clientX - touchState.value.startX
     transform.value.y = e.touches[0].clientY - touchState.value.startY
     updateModelTransform()
@@ -239,10 +221,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div 
-    class="ar-model-container absolute inset-0 z-20 pointer-events-none"
-  >
-    <!-- WebGL Canvas for 3D Rendering (Capturable) -->
+  <div class="ar-model-container absolute inset-0 z-20 pointer-events-none">
+    <!-- WebGL Canvas -->
     <canvas 
       ref="canvasRef" 
       class="w-full h-full block pointer-events-auto touch-none"
@@ -253,65 +233,80 @@ onBeforeUnmount(() => {
       @touchcancel="onTouchEnd"
     />
 
-    <!-- Slider Controls (Overlay) -->
-    <div 
-      v-if="showControls"
-      class="absolute right-4 top-1/2 -translate-y-1/2 bg-black/60 backdrop-blur-md border border-white/20 p-4 rounded-2xl flex flex-col gap-6 pointer-events-auto shadow-2xl z-30 w-[140px]"
-    >
-      <!-- Scale Slider -->
-      <div class="flex flex-col gap-2">
-        <div class="flex items-center gap-2 text-white/80">
-          <Maximize2 class="w-4 h-4" />
-          <span class="text-xs font-medium">Ukuran</span>
+    <!-- Compact Horizontal Toolbar (bottom of viewport) -->
+    <div class="absolute bottom-2 left-2 right-2 z-30 pointer-events-auto">
+      <!-- Active slider area -->
+      <div 
+        v-if="activeSlider"
+        class="mb-2 bg-black/70 backdrop-blur-md rounded-xl px-4 py-2.5 border border-white/15 animate-fade-in"
+      >
+        <!-- Scale -->
+        <div v-if="activeSlider === 'scale'" class="flex items-center gap-3">
+          <Maximize2 class="w-4 h-4 text-white/70 shrink-0" />
+          <input 
+            type="range" 
+            min="0.1" max="5" step="0.05" 
+            v-model.number="transform.scale"
+            @input="onSliderChange"
+            class="flex-1 accent-brand h-1"
+          />
+          <span class="text-[10px] text-white/60 w-8 text-right">{{ Math.round(transform.scale * 100) }}%</span>
         </div>
-        <input 
-          type="range" 
-          min="0.1" 
-          max="5" 
-          step="0.05" 
-          v-model.number="transform.scale"
-          @input="onSliderChange"
-          class="w-full accent-brand"
-        />
+
+        <!-- Rotate -->
+        <div v-if="activeSlider === 'rotate'" class="flex items-center gap-3">
+          <RotateCw class="w-4 h-4 text-white/70 shrink-0" />
+          <input 
+            type="range" 
+            min="-180" max="180" step="1" 
+            v-model.number="transform.rotationY"
+            @input="onSliderChange"
+            class="flex-1 accent-brand h-1"
+          />
+          <span class="text-[10px] text-white/60 w-8 text-right">{{ transform.rotationY }}°</span>
+        </div>
+
+        <!-- Height -->
+        <div v-if="activeSlider === 'height'" class="flex items-center gap-3">
+          <ArrowUpDown class="w-4 h-4 text-white/70 shrink-0" />
+          <input 
+            type="range" 
+            min="-10" max="10" step="0.1" 
+            v-model.number="transform.z"
+            @input="onSliderChange"
+            class="flex-1 accent-brand h-1"
+          />
+          <span class="text-[10px] text-white/60 w-8 text-right">{{ transform.z.toFixed(1) }}</span>
+        </div>
       </div>
 
-      <!-- Rotation Slider -->
-      <div class="flex flex-col gap-2">
-        <div class="flex items-center gap-2 text-white/80">
-          <RotateCw class="w-4 h-4" />
-          <span class="text-xs font-medium">Putar</span>
-        </div>
-        <input 
-          type="range" 
-          min="-180" 
-          max="180" 
-          step="1" 
-          v-model.number="transform.rotationY"
-          @input="onSliderChange"
-          class="w-full accent-brand"
-        />
+      <!-- Toggle buttons row -->
+      <div class="flex items-center justify-center gap-2">
+        <button 
+          @click="toggleSlider('scale')"
+          class="px-3 py-1.5 rounded-full text-[10px] font-medium transition-all flex items-center gap-1.5"
+          :class="activeSlider === 'scale' ? 'bg-brand text-white' : 'bg-black/60 text-white/70 border border-white/15'"
+        >
+          <Maximize2 class="w-3 h-3" /> Ukuran
+        </button>
+        <button 
+          @click="toggleSlider('rotate')"
+          class="px-3 py-1.5 rounded-full text-[10px] font-medium transition-all flex items-center gap-1.5"
+          :class="activeSlider === 'rotate' ? 'bg-brand text-white' : 'bg-black/60 text-white/70 border border-white/15'"
+        >
+          <RotateCw class="w-3 h-3" /> Putar
+        </button>
+        <button 
+          @click="toggleSlider('height')"
+          class="px-3 py-1.5 rounded-full text-[10px] font-medium transition-all flex items-center gap-1.5"
+          :class="activeSlider === 'height' ? 'bg-brand text-white' : 'bg-black/60 text-white/70 border border-white/15'"
+        >
+          <ArrowUpDown class="w-3 h-3" /> Tinggi
+        </button>
       </div>
 
-      <!-- Offset Z Slider (Depth/Height) -->
-      <div class="flex flex-col gap-2">
-        <div class="flex items-center gap-2 text-white/80">
-          <MoveVertical class="w-4 h-4" />
-          <span class="text-xs font-medium">Tinggi</span>
-        </div>
-        <input 
-          type="range" 
-          min="-10" 
-          max="10" 
-          step="0.1" 
-          v-model.number="transform.z"
-          @input="onSliderChange"
-          class="w-full accent-brand"
-        />
-      </div>
-      
-      <div class="text-[9px] text-center text-white/50 leading-tight">
-        Geser area layar untuk memindah karakter
-      </div>
+      <!-- Hint text -->
+      <p class="text-[9px] text-white/40 text-center mt-1.5">Geser layar untuk memindahkan model</p>
     </div>
   </div>
 </template>
@@ -319,5 +314,14 @@ onBeforeUnmount(() => {
 <style scoped>
 .mirror {
   transform: scaleX(-1);
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.15s ease-out;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 </style>
