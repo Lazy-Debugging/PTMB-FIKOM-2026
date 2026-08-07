@@ -518,6 +518,8 @@ onMounted(() => {
                 <option value="cheeks">Pipi Kiri & Kanan (Cheeks)</option>
                 <option value="left_cheek">Pipi Kiri (Left Cheek)</option>
                 <option value="right_cheek">Pipi Kanan (Right Cheek)</option>
+                <option value="screen_bottom_left">Berdiri di Kiri Layar (Bottom Left)</option>
+                <option value="screen_bottom_right">Berdiri di Kanan Layar (Bottom Right)</option>
               </select>
             </div>
             <div>

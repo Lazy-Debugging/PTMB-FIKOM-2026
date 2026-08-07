@@ -110,7 +110,22 @@ function drawArOverlay() {
       
       ctx.clearRect(0, 0, canvas.width, canvas.height)
       
-        if (results.faceLandmarks && results.faceLandmarks.length > 0) {
+      if (filterImage && isArEnabled.value) {
+        const placement = props.activeFilter?.arPlacement || 'forehead'
+        const isScreenPlacement = placement === 'screen_bottom_left' || placement === 'screen_bottom_right'
+
+        if (isScreenPlacement) {
+          const scale = props.activeFilter?.arScale || 1.0
+          // For screen placement, scale relative to canvas height
+          const assetHeight = canvas.height * 0.6 * scale
+          const aspect = filterImage.width / filterImage.height
+          const assetWidth = assetHeight * aspect
+          
+          const x = placement === 'screen_bottom_left' ? 0 : canvas.width - assetWidth
+          const y = canvas.height - assetHeight
+          
+          ctx.drawImage(filterImage, x, y, assetWidth, assetHeight)
+        } else if (results.faceLandmarks && results.faceLandmarks.length > 0) {
           const landmarks = results.faceLandmarks[0] // Primary face
           const leftEar = landmarks[234]
           const rightEar = landmarks[454]
@@ -122,8 +137,7 @@ function drawArOverlay() {
           let angle = Math.atan2(rightEye.y - leftEye.y, rightEye.x - leftEye.x)
 
           // 2D Overlay Tracking
-          if (filterImage && isArEnabled.value) {
-            for (const landmarks of results.faceLandmarks) {
+          for (const landmarks of results.faceLandmarks) {
               const leftEar = landmarks[234]
               const rightEar = landmarks[454]
               const leftEye = landmarks[33]
@@ -204,9 +218,9 @@ function drawArOverlay() {
               ctx.drawImage(filterImage, -assetWidth/2, -assetHeight/2, assetWidth, assetHeight)
               ctx.restore()
             }
-            }
           }
         }
+      }
     } catch (e) {
       console.warn("AR detect error (probably camera switching):", e)
     }
