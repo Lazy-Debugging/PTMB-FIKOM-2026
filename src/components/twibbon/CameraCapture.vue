@@ -528,7 +528,7 @@ function enterGalleryMode(file) {
   reader.onload = (event) => {
     const dataUrl = event.target.result
     galleryImgEl = new window.Image()
-    galleryImgEl.crossOrigin = 'anonymous'
+    // Data URLs do not need crossOrigin
     galleryImgEl.onload = () => {
       galleryMode.value = true
       isReady.value = true

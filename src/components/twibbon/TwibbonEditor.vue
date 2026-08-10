@@ -73,10 +73,14 @@ function getAudioStreamFromVideo(video) {
 function loadPhoto() {
   return new Promise((resolve) => {
     const img = new window.Image()
-    img.crossOrigin = 'anonymous'
+    // Data URLs do not need crossOrigin, and setting it can cause errors in Safari
     img.onload = () => {
       photoImg = img
       resolve()
+    }
+    img.onerror = () => {
+      console.error('Failed to load photoImg')
+      resolve() // resolve anyway to avoid hanging the entire editor
     }
     img.src = props.photoUrl
   })
