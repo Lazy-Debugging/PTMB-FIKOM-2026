@@ -145,8 +145,11 @@ function drawFrame() {
   }
 
   const t = photoTransform.value
-  const imgW = photoImg.width
-  const imgH = photoImg.height
+  const imgW = photoImg.naturalWidth || photoImg.width
+  const imgH = photoImg.naturalHeight || photoImg.height
+  
+  if (!imgW || !imgH) return // Prevent division by zero or NaN
+
   const coverScale = Math.max(SIZE / imgW, SIZE / imgH) * t.scale
   const drawW = imgW * coverScale
   const drawH = imgH * coverScale
