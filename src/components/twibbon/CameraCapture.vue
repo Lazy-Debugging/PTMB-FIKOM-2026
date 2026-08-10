@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
-import { Camera, SwitchCamera, X, Image, Sparkles, Loader2 } from 'lucide-vue-next'
+import { Camera, SwitchCamera, X, Image, Sparkles, Loader2, Check, ArrowLeft } from 'lucide-vue-next'
 import { FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision'
 import FilterCarousel from './FilterCarousel.vue'
 
@@ -24,10 +24,16 @@ const arCanvasRef = ref(null)
 const isArEnabled = ref(false)
 const isArLoading = ref(false)
 
+// Gallery preview mode
+const galleryMode = ref(false)
+const galleryImageRef = ref(null)
+let galleryImgEl = null
+
 let faceLandmarker = null
 let arAnimFrame = null
 let lastVideoTime = -1
 let filterImage = null
+let currentRunningMode = 'VIDEO'
 
 // Remove fixed output constants as we now use raw resolution
 
@@ -78,9 +84,20 @@ watch(() => props.activeFilter, async (newFilter) => {
     filterImage = new window.Image()
     filterImage.crossOrigin = 'anonymous'
     filterImage.onload = () => {
-      if (!arAnimFrame) drawArOverlay()
+      if (galleryMode.value) {
+        // For gallery mode, run static detection
+        drawGalleryOverlay()
+      } else {
+        if (!arAnimFrame) drawArOverlay()
+      }
     }
     filterImage.src = newFilter.overlayUrl
+  } else if (galleryMode.value) {
+    // No overlay but in gallery mode — clear overlay canvas
+    if (arCanvasRef.value) {
+      const ctx = arCanvasRef.value.getContext('2d')
+      ctx.clearRect(0, 0, arCanvasRef.value.width, arCanvasRef.value.height)
+    }
   }
 }, { deep: true, immediate: true })
 
@@ -239,6 +256,130 @@ function drawArOverlay() {
   arAnimFrame = requestAnimationFrame(drawArOverlay)
 }
 
+// ===== Gallery Mode: Static Image Face Detection =====
+async function drawGalleryOverlay() {
+  if (!galleryImgEl || !arCanvasRef.value || !filterImage) return
+  if (!isArEnabled.value) return
+
+  const canvas = arCanvasRef.value
+  const ctx = canvas.getContext('2d')
+  const imgW = galleryImgEl.naturalWidth
+  const imgH = galleryImgEl.naturalHeight
+
+  if (imgW === 0 || imgH === 0) return
+
+  // Match canvas size to image
+  canvas.width = imgW
+  canvas.height = imgH
+  ctx.clearRect(0, 0, imgW, imgH)
+
+  const placement = props.activeFilter?.arPlacement || 'forehead'
+  const isScreenPlacement = placement === 'screen_bottom_left' || placement === 'screen_bottom_right'
+
+  if (isScreenPlacement) {
+    // Screen placements don't need face detection
+    const scale = props.activeFilter?.arScale || 1.0
+    const assetHeight = canvas.height * 0.6 * scale
+    const aspect = filterImage.naturalWidth / filterImage.naturalHeight
+    const assetWidth = assetHeight * aspect
+    const y = canvas.height - assetHeight
+    const x = placement === 'screen_bottom_left' ? 0 : canvas.width - assetWidth
+    ctx.drawImage(filterImage, x, y, assetWidth, assetHeight)
+    return
+  }
+
+  // Need face detection for face-tracked placements
+  if (!faceLandmarker) {
+    await initFaceTracking()
+    if (!faceLandmarker) return
+  }
+
+  // Switch to IMAGE mode if needed
+  if (currentRunningMode !== 'IMAGE') {
+    await faceLandmarker.setOptions({ runningMode: 'IMAGE' })
+    currentRunningMode = 'IMAGE'
+  }
+
+  try {
+    const results = faceLandmarker.detect(galleryImgEl)
+
+    if (results.faceLandmarks && results.faceLandmarks.length > 0) {
+      for (const landmarks of results.faceLandmarks) {
+        const leftEar = landmarks[234]
+        const rightEar = landmarks[454]
+        const leftEye = landmarks[33]
+        const rightEye = landmarks[263]
+
+        const faceWidth = Math.sqrt(Math.pow(rightEar.x - leftEar.x, 2) + Math.pow(rightEar.y - leftEar.y, 2)) * canvas.width
+        let angle = Math.atan2(rightEye.y - leftEye.y, rightEye.x - leftEye.x)
+
+        const scale = props.activeFilter?.arScale || 1.0
+        const assetWidth = faceWidth * scale
+        const aspect = filterImage.naturalHeight / filterImage.naturalWidth
+        const assetHeight = assetWidth * aspect
+
+        let x = 0, y = 0
+        let isCheeks = false
+
+        if (placement === 'cheeks') {
+          isCheeks = true
+          const leftCheek = landmarks[205]
+          const rightCheek = landmarks[425]
+          if (leftCheek && rightCheek) {
+            ctx.save()
+            ctx.translate(leftCheek.x * canvas.width, leftCheek.y * canvas.height)
+            ctx.rotate(angle)
+            ctx.drawImage(filterImage, -assetWidth/2, -assetHeight/2, assetWidth, assetHeight)
+            ctx.restore()
+
+            ctx.save()
+            ctx.translate(rightCheek.x * canvas.width, rightCheek.y * canvas.height)
+            ctx.rotate(angle)
+            ctx.drawImage(filterImage, -assetWidth/2, -assetHeight/2, assetWidth, assetHeight)
+            ctx.restore()
+          }
+        } else if (placement === 'left_cheek') {
+          const leftCheek = landmarks[205]
+          if (leftCheek) { x = leftCheek.x * canvas.width; y = leftCheek.y * canvas.height }
+        } else if (placement === 'right_cheek') {
+          const rightCheek = landmarks[425]
+          if (rightCheek) { x = rightCheek.x * canvas.width; y = rightCheek.y * canvas.height }
+        } else if (placement === 'forehead') {
+          const forehead = landmarks[10]
+          x = forehead.x * canvas.width
+          y = forehead.y * canvas.height - (assetHeight * 0.5)
+        } else if (placement === 'eyes') {
+          const noseBridge = landmarks[168]
+          x = noseBridge.x * canvas.width
+          y = noseBridge.y * canvas.height
+        } else if (placement === 'nose') {
+          const noseTip = landmarks[4]
+          x = noseTip.x * canvas.width
+          y = noseTip.y * canvas.height
+        } else if (placement === 'mouth') {
+          const upperLip = landmarks[13]
+          x = upperLip.x * canvas.width
+          y = upperLip.y * canvas.height
+        } else if (placement === 'full_face') {
+          const noseTip = landmarks[1]
+          x = noseTip.x * canvas.width
+          y = noseTip.y * canvas.height
+        }
+
+        if (!isCheeks) {
+          ctx.save()
+          ctx.translate(x, y)
+          ctx.rotate(angle)
+          ctx.drawImage(filterImage, -assetWidth/2, -assetHeight/2, assetWidth, assetHeight)
+          ctx.restore()
+        }
+      }
+    }
+  } catch (e) {
+    console.warn('Gallery face detection error:', e)
+  }
+}
+
 
 async function startCamera() {
   error.value = null
@@ -304,6 +445,10 @@ onBeforeUnmount(() => {
 })
 
 function capture() {
+  if (galleryMode.value) {
+    captureGallery()
+    return
+  }
   if (!videoRef.value || !canvasRef.value) return
   const video = videoRef.value
   const canvas = document.createElement('canvas')
@@ -338,6 +483,34 @@ function capture() {
   emit('capture', dataUrl)
 }
 
+function captureGallery() {
+  if (!galleryImgEl) return
+  const canvas = document.createElement('canvas')
+  const ctx = canvas.getContext('2d')
+  const w = galleryImgEl.naturalWidth
+  const h = galleryImgEl.naturalHeight
+  if (w === 0 || h === 0) return
+
+  canvas.width = w
+  canvas.height = h
+
+  // Apply CSS filter if active
+  if (props.activeFilter?.cssFilter && props.activeFilter.cssFilter !== 'none') {
+    ctx.filter = props.activeFilter.cssFilter
+  }
+  ctx.drawImage(galleryImgEl, 0, 0, w, h)
+  ctx.filter = 'none'
+
+  // Draw AR overlay
+  if (isArEnabled.value && arCanvasRef.value) {
+    ctx.drawImage(arCanvasRef.value, 0, 0, w, h)
+  }
+
+  const dataUrl = canvas.toDataURL('image/jpeg', 0.9)
+  exitGalleryMode()
+  emit('capture', dataUrl)
+}
+
 function openGallery() {
   const input = document.createElement('input')
   input.type = 'file'
@@ -345,23 +518,59 @@ function openGallery() {
   input.onchange = (e) => {
     const file = e.target.files[0]
     if (!file) return
-    const reader = new FileReader()
-    reader.onload = (event) => {
-      emit('capture', event.target.result)
-    }
-    reader.readAsDataURL(file)
+    enterGalleryMode(file)
   }
   input.click()
+}
+
+function enterGalleryMode(file) {
+  const reader = new FileReader()
+  reader.onload = (event) => {
+    const dataUrl = event.target.result
+    galleryImgEl = new window.Image()
+    galleryImgEl.crossOrigin = 'anonymous'
+    galleryImgEl.onload = () => {
+      galleryMode.value = true
+      isReady.value = true
+      showCarousel.value = true
+
+      // If a filter with overlay is already selected, run detection
+      if (filterImage && isArEnabled.value) {
+        drawGalleryOverlay()
+      }
+    }
+    galleryImgEl.src = dataUrl
+  }
+  reader.readAsDataURL(file)
+}
+
+async function exitGalleryMode() {
+  galleryMode.value = false
+  galleryImgEl = null
+  showCarousel.value = false
+
+  // Clear AR overlay
+  if (arCanvasRef.value) {
+    arCanvasRef.value.getContext('2d').clearRect(0, 0, arCanvasRef.value.width, arCanvasRef.value.height)
+  }
+
+  // Switch FaceLandmarker back to VIDEO mode
+  if (faceLandmarker && currentRunningMode !== 'VIDEO') {
+    await faceLandmarker.setOptions({ runningMode: 'VIDEO' })
+    currentRunningMode = 'VIDEO'
+  }
+
+  // Restart live AR if filter is active
+  if (filterImage && isArEnabled.value) {
+    lastVideoTime = -1
+    if (!arAnimFrame) drawArOverlay()
+  }
 }
 
 function onFileSelected(event) {
   const file = event.target.files[0]
   if (file) {
-    const reader = new FileReader()
-    reader.onload = (e) => {
-      emit('capture', e.target.result)
-    }
-    reader.readAsDataURL(file)
+    enterGalleryMode(file)
   }
 }
 
@@ -374,12 +583,13 @@ function onFileSelected(event) {
     <!-- Top bar -->
     <div class="camera-topbar shrink-0 flex items-center justify-between px-4 bg-black/90 backdrop-blur-sm" style="padding-top: calc(8px + env(safe-area-inset-top)); padding-bottom: 8px;">
       <button
-        @click="$emit('close')"
+        @click="galleryMode ? exitGalleryMode() : $emit('close')"
         class="w-10 h-10 rounded-full flex items-center justify-center active:scale-90 transition-transform"
       >
-        <X class="w-5 h-5 text-white" />
+        <ArrowLeft v-if="galleryMode" class="w-5 h-5 text-white" />
+        <X v-else class="w-5 h-5 text-white" />
       </button>
-      <div class="text-white/60 text-xs font-medium tracking-wider">FOTO</div>
+      <div class="text-white/60 text-xs font-medium tracking-wider">{{ galleryMode ? 'GALERI' : 'FOTO' }}</div>
       <div class="w-10" /> <!-- Spacer -->
     </div>
 
@@ -388,7 +598,9 @@ function onFileSelected(event) {
       <div 
         class="camera-viewport relative w-full h-full flex-1 overflow-hidden shadow-2xl"
       >
+        <!-- Live video (hidden in gallery mode) -->
         <video
+          v-show="!galleryMode"
           ref="videoRef"
           playsinline
           muted
@@ -397,7 +609,17 @@ function onFileSelected(event) {
           :class="facingMode === 'user' ? 'mirror' : ''"
           :style="{ filter: activeFilter && activeFilter !== 'none' ? activeFilter : 'none' }"
         />
+
+        <!-- Gallery image (shown in gallery mode) -->
+        <img
+          v-if="galleryMode && galleryImgEl"
+          ref="galleryImageRef"
+          :src="galleryImgEl.src"
+          class="absolute inset-0 w-full h-full object-contain"
+          :style="{ filter: activeFilter?.cssFilter && activeFilter.cssFilter !== 'none' ? activeFilter.cssFilter : 'none' }"
+        />
         
+        <!-- AR overlay canvas -->
         <canvas
           v-show="isArEnabled"
           ref="arCanvasRef"
@@ -405,7 +627,7 @@ function onFileSelected(event) {
         />
 
         <!-- Error state -->
-        <div v-if="error" class="absolute inset-0 flex items-center justify-center bg-black/80 z-20 px-8">
+        <div v-if="error && !galleryMode" class="absolute inset-0 flex items-center justify-center bg-black/80 z-20 px-8">
           <div class="text-center">
             <Camera class="w-12 h-12 text-text-muted mx-auto mb-4" />
             <p class="text-sm text-text-muted">{{ error }}</p>
@@ -419,7 +641,7 @@ function onFileSelected(event) {
         <div v-if="showCarousel" class="pointer-events-auto w-full">
           <FilterCarousel
             :filters="filters"
-            :photo-url="null"
+            :photo-url="galleryMode && galleryImgEl ? galleryImgEl.src : null"
             @select="emit('select-filter', $event)"
           />
         </div>
@@ -431,9 +653,8 @@ function onFileSelected(event) {
       class="camera-controls shrink-0 bg-black/90 backdrop-blur-sm flex items-center justify-between px-8"
       style="padding-bottom: calc(20px + env(safe-area-inset-bottom)); padding-top: 16px;"
     >
-      <!-- Left Side: Gallery -->
+      <!-- Left Side: Gallery / Change Photo -->
       <div class="flex items-center gap-3">
-        <!-- Gallery Upload -->
         <button
           @click="openGallery"
           class="w-12 h-12 rounded-xl bg-white/10 flex items-center justify-center active:scale-90 transition-transform border border-white/20"
@@ -442,8 +663,16 @@ function onFileSelected(event) {
         </button>
       </div>
 
-      <!-- Capture button (center) -->
+      <!-- Capture / Confirm button (center) -->
       <button
+        v-if="galleryMode"
+        @click="capture"
+        class="w-[72px] h-[72px] rounded-full border-[3px] border-emerald-400 bg-emerald-500 flex items-center justify-center active:scale-90 transition-transform shadow-lg shadow-emerald-500/30"
+      >
+        <Check class="w-8 h-8 text-white" />
+      </button>
+      <button
+        v-else
         @click="capture"
         :disabled="!isReady"
         class="w-[72px] h-[72px] rounded-full border-[3px] border-white flex items-center justify-center active:scale-90 transition-transform disabled:opacity-30"
@@ -465,13 +694,15 @@ function onFileSelected(event) {
           </div>
         </button>
 
-        <!-- Toggle camera -->
+        <!-- Toggle camera (hidden in gallery mode) -->
         <button
+          v-if="!galleryMode"
           @click="toggleCamera"
           class="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center active:scale-90 transition-transform"
         >
           <SwitchCamera class="w-4 h-4 text-white" />
         </button>
+        <div v-else class="w-10" /> <!-- Spacer to keep layout balanced -->
       </div>
     </div>
 
