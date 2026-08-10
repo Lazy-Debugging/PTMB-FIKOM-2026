@@ -168,8 +168,10 @@ function drawFrame() {
     const dh = vh * vScale
     
     if (useChromaKey.value && !isPickingColor.value) {
-      // Optimization: Process chroma key at half resolution to save CPU
-      const CHROMA_SCALE = 0.5
+      // Revert optimization: Process chroma key at full resolution 
+      // because scaling a canvas with an alpha channel causes a bug in Safari/iOS 
+      // where transparent pixels turn black during hardware-accelerated scaling.
+      const CHROMA_SCALE = 1.0
       const iw = Math.floor(dw * CHROMA_SCALE)
       const ih = Math.floor(dh * CHROMA_SCALE)
       if (offCanvas.width !== iw || offCanvas.height !== ih) {
