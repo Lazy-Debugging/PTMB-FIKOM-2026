@@ -90,11 +90,15 @@ function applyChromaKey(ctx, width, height) {
   const tol = chromaTolerance.value
 
   const tolSq = tol * tol
+  const threshold = tol * 0.4
+  const thresholdSq = threshold * threshold
+  const range = tol - threshold
 
   for (let i = 0; i < l; i++) {
-    const r = data[i * 4 + 0]
-    const g = data[i * 4 + 1]
-    const b = data[i * 4 + 2]
+    const idx = i * 4
+    const r = data[idx]
+    const g = data[idx + 1]
+    const b = data[idx + 2]
 
     const dr = r - target.r
     const dg = g - target.g
@@ -102,22 +106,18 @@ function applyChromaKey(ctx, width, height) {
     const distSq = dr * dr + dg * dg + db * db
 
     if (distSq < tolSq) {
-      const dist = Math.sqrt(distSq)
-      // More aggressive alpha removal to prevent green fringes
-      // If within 40% of tolerance, completely transparent. 
-      // Otherwise smoothly transition to opaque.
       let alpha = 0
-      const threshold = tol * 0.4
-      if (dist > threshold) {
-        alpha = Math.min(255, ((dist - threshold) / (tol - threshold)) * 255)
+      if (distSq > thresholdSq) {
+        const dist = Math.sqrt(distSq)
+        alpha = ((dist - threshold) / range) * 255
       }
       
-      // Also reduce green channel in the fringe (spill suppression)
+      // Spill suppression
       if (alpha > 0) {
-        data[i * 4 + 1] = Math.min(g, (r + b) / 2) // desaturate green
+        data[idx + 1] = Math.min(g, (r + b) / 2) // desaturate green
       }
 
-      data[i * 4 + 3] = alpha
+      data[idx + 3] = alpha
     }
   }
   ctx.putImageData(frame, 0, 0)
@@ -161,8 +161,10 @@ function drawFrame() {
     const dh = vh * vScale
     
     if (useChromaKey.value && !isPickingColor.value) {
-      const iw = Math.floor(dw)
-      const ih = Math.floor(dh)
+      // Optimization: Process chroma key at half resolution to save CPU
+      const CHROMA_SCALE = 0.5
+      const iw = Math.floor(dw * CHROMA_SCALE)
+      const ih = Math.floor(dh * CHROMA_SCALE)
       if (offCanvas.width !== iw || offCanvas.height !== ih) {
         offCanvas.width = iw
         offCanvas.height = ih
@@ -175,7 +177,8 @@ function drawFrame() {
         applyChromaKey(offCtx, iw, ih)
       }
       
-      ctx.drawImage(offCanvas, (SIZE - iw) / 2, (SIZE - ih) / 2)
+      // Draw scaled-down chroma canvas back at full size
+      ctx.drawImage(offCanvas, (SIZE - dw) / 2, (SIZE - dh) / 2, dw, dh)
     } else {
       ctx.drawImage(video, (SIZE - dw) / 2, (SIZE - dh) / 2, dw, dh)
     }
@@ -380,7 +383,7 @@ async function downloadVideo() {
 
   const recorder = new MediaRecorder(combinedStream, {
     mimeType,
-    videoBitsPerSecond: 5000000,
+    videoBitsPerSecond: 8000000,
   })
 
   recorder.ondataavailable = (e) => {
@@ -402,9 +405,9 @@ async function downloadVideo() {
 
   recorder.start()
 
-  // Record for the duration of the video (or max 10s)
-  const duration = video.duration || 5
-  const recordDuration = Math.min(duration, 10) * 1000
+  // Record for the duration of the video (or max 30s)
+  const duration = video.duration || 10
+  const recordDuration = Math.min(duration, 30) * 1000
 
   // Progress tracking
   const startTime = Date.now()
