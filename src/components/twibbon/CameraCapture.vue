@@ -605,7 +605,7 @@ function onFileSelected(event) {
           playsinline
           muted
           autoplay
-          class="absolute inset-0 w-full h-full object-contain"
+          class="absolute inset-0 w-full h-full object-cover"
           :class="facingMode === 'user' ? 'mirror' : ''"
           :style="{ filter: activeFilter && activeFilter !== 'none' ? activeFilter : 'none' }"
         />
@@ -615,7 +615,7 @@ function onFileSelected(event) {
           v-if="galleryMode && galleryImgEl"
           ref="galleryImageRef"
           :src="galleryImgEl.src"
-          class="absolute inset-0 w-full h-full object-contain"
+          class="absolute inset-0 w-full h-full object-cover"
           :style="{ filter: activeFilter?.cssFilter && activeFilter.cssFilter !== 'none' ? activeFilter.cssFilter : 'none' }"
         />
         
@@ -623,7 +623,7 @@ function onFileSelected(event) {
         <canvas
           v-show="isArEnabled"
           ref="arCanvasRef"
-          class="absolute inset-0 w-full h-full object-contain pointer-events-none z-10"
+          class="absolute inset-0 w-full h-full object-cover pointer-events-none z-10"
         />
 
         <!-- Error state -->
