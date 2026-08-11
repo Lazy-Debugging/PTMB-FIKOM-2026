@@ -13,6 +13,7 @@ const emit = defineEmits(['capture', 'close', 'select-filter', 'toggle-filters']
 
 const showCarousel = ref(false)
 const videoRef = ref(null)
+const blurVideoRef = ref(null)
 const canvasRef = ref(null)
 const fileInputRef = ref(null)
 const stream = ref(null)
@@ -405,6 +406,10 @@ async function startCamera() {
     if (videoRef.value) {
       videoRef.value.srcObject = stream.value
       await videoRef.value.play()
+      if (blurVideoRef.value) {
+        blurVideoRef.value.srcObject = stream.value
+        await blurVideoRef.value.play().catch(e => console.warn('Blur video play failed:', e))
+      }
       isReady.value = true
     }
   } catch (e) {
@@ -598,6 +603,17 @@ function onFileSelected(event) {
       <div 
         class="camera-viewport relative w-full h-full flex-1 overflow-hidden shadow-2xl"
       >
+        <!-- Blurred Background Video (fills black bars) -->
+        <video
+          v-show="!galleryMode"
+          ref="blurVideoRef"
+          playsinline
+          muted
+          autoplay
+          class="absolute inset-0 w-full h-full object-cover blur-3xl opacity-60 scale-110"
+          :class="facingMode === 'user' ? 'mirror' : ''"
+        />
+
         <!-- Live video (hidden in gallery mode) -->
         <video
           v-show="!galleryMode"
@@ -605,7 +621,7 @@ function onFileSelected(event) {
           playsinline
           muted
           autoplay
-          class="absolute inset-0 w-full h-full object-cover"
+          class="absolute inset-0 w-full h-full object-contain"
           :class="facingMode === 'user' ? 'mirror' : ''"
           :style="{ filter: activeFilter && activeFilter !== 'none' ? activeFilter : 'none' }"
         />
@@ -615,7 +631,7 @@ function onFileSelected(event) {
           v-if="galleryMode && galleryImgEl"
           ref="galleryImageRef"
           :src="galleryImgEl.src"
-          class="absolute inset-0 w-full h-full object-cover"
+          class="absolute inset-0 w-full h-full object-contain"
           :style="{ filter: activeFilter?.cssFilter && activeFilter.cssFilter !== 'none' ? activeFilter.cssFilter : 'none' }"
         />
         
@@ -623,7 +639,7 @@ function onFileSelected(event) {
         <canvas
           v-show="isArEnabled"
           ref="arCanvasRef"
-          class="absolute inset-0 w-full h-full object-cover pointer-events-none z-10"
+          class="absolute inset-0 w-full h-full object-contain pointer-events-none z-10"
         />
 
         <!-- Error state -->
