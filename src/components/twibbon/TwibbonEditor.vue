@@ -400,6 +400,14 @@ async function downloadVideo() {
     if (e.data.size > 0) chunks.push(e.data)
   }
 
+  // Set up the "recording done" promise BEFORE we start,
+  // so the onstop handler is registered and can't be missed.
+  const recordingDone = new Promise(resolve => {
+    recorder.onstop = () => {
+      resolve(new Blob(chunks, { type: mimeType }))
+    }
+  })
+
   // Duration with fallback
   let duration = video.duration
   if (!duration || duration === Infinity || isNaN(duration)) {
@@ -407,7 +415,8 @@ async function downloadVideo() {
   }
   const recordDuration = Math.min(duration, 30) * 1000
 
-  recorder.start()
+  // Start recording — pass timeslice (100ms) so data is flushed periodically
+  recorder.start(100)
 
   // Fixed-interval render loop at ~30fps using setInterval
   // (unlike rAF, setInterval is NOT throttled when the tab loses focus)
@@ -429,11 +438,10 @@ async function downloadVideo() {
     recordingProgress.value = Math.min(100, Math.round((elapsed / recordDuration) * 100))
   }, INTERVAL_MS)
 
-  // Stop recording after the video finishes
+  // Wait for video to finish playing, then stop recorder
   await new Promise(resolve => {
     const cleanup = () => {
       clearInterval(renderInterval)
-      recorder.stop()
       resolve()
     }
 
@@ -451,14 +459,11 @@ async function downloadVideo() {
     }, recordDuration + 500)
   })
 
-  // Wait for recorder to flush all data
-  const blob = await new Promise(resolve => {
-    if (recorder.state === 'inactive') {
-      resolve(new Blob(chunks, { type: mimeType }))
-    } else {
-      recorder.onstop = () => resolve(new Blob(chunks, { type: mimeType }))
-    }
-  })
+  // Now stop the recorder — this triggers final ondataavailable + onstop
+  recorder.stop()
+
+  // Wait for onstop to fire (guarantees all chunks have been flushed)
+  const blob = await recordingDone
 
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
