@@ -348,43 +348,40 @@ async function downloadVideo() {
   const canvas = canvasRef.value
   const video = videoRef.value
 
-  // Wait for 100ms before doing anything heavy to let UI update
-  await new Promise(r => setTimeout(r, 100))
-
-  // Pause the regular render loop so we can manually control the video time
+  // Stop the rAF render loop — we'll use our own fixed-interval loop
   stopRenderLoop()
-  video.pause()
+
+  // Reset video to the start and play it in real-time
   video.currentTime = 0
-  
-  // Try to get audio from the video element and merge it
-  const tracks = []
+  await new Promise(r => {
+    const onSeeked = () => { video.removeEventListener('seeked', onSeeked); r() }
+    video.addEventListener('seeked', onSeeked)
+    setTimeout(r, 300) // safety timeout
+  })
+  await video.play()
+
+  // Collect tracks: video from canvas, audio from source video
+  const canvasStream = canvas.captureStream(0) // manual frame requests
+  const tracks = [...canvasStream.getVideoTracks()]
+
   try {
     let audioTrack = null
-    
-    // Try Web Audio API first (most reliable for extracting audio on mobile/iOS)
     const webAudioStream = getAudioStreamFromVideo(video)
     if (webAudioStream && webAudioStream.getAudioTracks().length > 0) {
       audioTrack = webAudioStream.getAudioTracks()[0]
     }
-
-    // Fallback to captureStream
     if (!audioTrack) {
       const videoStream = video.captureStream ? video.captureStream() : video.mozCaptureStream ? video.mozCaptureStream() : null;
       if (videoStream && videoStream.getAudioTracks().length > 0) {
         audioTrack = videoStream.getAudioTracks()[0]
       }
     }
-
-    if (audioTrack) {
-      tracks.push(audioTrack)
-    }
+    if (audioTrack) tracks.push(audioTrack)
   } catch (e) {
-    console.warn("Could not capture audio from video:", e);
+    console.warn("Could not capture audio:", e)
   }
 
-  const chunks = []
-
-  // Try mp4 first, fallback to webm
+  // Choose mime type
   let mimeType = 'video/mp4'
   if (!MediaRecorder.isTypeSupported(mimeType)) {
     mimeType = 'video/webm;codecs=vp9'
@@ -393,85 +390,75 @@ async function downloadVideo() {
     }
   }
 
-  // Setup capture stream - 0 means we control when frames are captured
-  const canvasStream = canvas.captureStream(0) 
-  if (canvasStream.getVideoTracks().length > 0) {
-    tracks.unshift(canvasStream.getVideoTracks()[0])
-  } else {
-    // Fallback if captureStream(0) fails
-    const fallbackStream = canvas.captureStream(30)
-    if (fallbackStream.getVideoTracks().length > 0) {
-      tracks.unshift(fallbackStream.getVideoTracks()[0])
-    }
-  }
-
   const combinedStream = new MediaStream(tracks)
-
+  const chunks = []
   const recorder = new MediaRecorder(combinedStream, {
     mimeType,
     videoBitsPerSecond: 8000000,
   })
-
   recorder.ondataavailable = (e) => {
     if (e.data.size > 0) chunks.push(e.data)
   }
 
-  const exportPromise = new Promise(resolve => {
-    recorder.onstop = () => {
-      resolve(new Blob(chunks, { type: mimeType }))
-    }
-  })
-
-  recorder.start()
-
-  // Video duration fallback to 20s if metadata is missing/Infinity
+  // Duration with fallback
   let duration = video.duration
   if (!duration || duration === Infinity || isNaN(duration)) {
     duration = 20
   }
   const recordDuration = Math.min(duration, 30) * 1000
 
-  const TARGET_FPS = 30
-  const TOTAL_FRAMES = Math.floor((recordDuration / 1000) * TARGET_FPS)
-  let currentFrame = 0
+  recorder.start()
 
-  // Manual frame-stepping loop
-  while (currentFrame < TOTAL_FRAMES && isRecording.value) {
-    const targetTime = currentFrame / TARGET_FPS
-    video.currentTime = targetTime
-    
-    // Wait for video to seek
-    await new Promise(r => {
-      const onSeeked = () => {
-        video.removeEventListener('seeked', onSeeked)
-        r()
-      }
-      if (video.readyState >= 2 && Math.abs(video.currentTime - targetTime) < 0.1) {
-         r()
-      } else {
-         video.addEventListener('seeked', onSeeked)
-         setTimeout(() => { video.removeEventListener('seeked', onSeeked); r(); }, 500)
-      }
-    })
+  // Fixed-interval render loop at ~30fps using setInterval
+  // (unlike rAF, setInterval is NOT throttled when the tab loses focus)
+  const INTERVAL_MS = 33 // ~30fps
+  const startTime = Date.now()
+  const canvasVideoTrack = canvasStream.getVideoTracks()[0]
 
-    // Force draw frame
+  const renderInterval = setInterval(() => {
+    // Draw the current video frame onto the canvas
     renderSingleFrame()
 
-    // Request frame for capture stream
-    const videoTrack = canvasStream.getVideoTracks()[0]
-    if (videoTrack && videoTrack.requestFrame) {
-      videoTrack.requestFrame()
+    // Tell captureStream to grab this frame
+    if (canvasVideoTrack && canvasVideoTrack.requestFrame) {
+      canvasVideoTrack.requestFrame()
     }
 
-    recordingProgress.value = Math.min(100, Math.round((currentFrame / TOTAL_FRAMES) * 100))
-    currentFrame++
-    
-    // Allow UI to update
-    await new Promise(r => setTimeout(r, 0))
-  }
+    // Update progress
+    const elapsed = Date.now() - startTime
+    recordingProgress.value = Math.min(100, Math.round((elapsed / recordDuration) * 100))
+  }, INTERVAL_MS)
 
-  recorder.stop()
-  const blob = await exportPromise
+  // Stop recording after the video finishes
+  await new Promise(resolve => {
+    const cleanup = () => {
+      clearInterval(renderInterval)
+      recorder.stop()
+      resolve()
+    }
+
+    // Primary: stop when video ends naturally
+    const onEnded = () => {
+      video.removeEventListener('ended', onEnded)
+      cleanup()
+    }
+    video.addEventListener('ended', onEnded)
+
+    // Safety: stop after recordDuration + small buffer
+    setTimeout(() => {
+      video.removeEventListener('ended', onEnded)
+      cleanup()
+    }, recordDuration + 500)
+  })
+
+  // Wait for recorder to flush all data
+  const blob = await new Promise(resolve => {
+    if (recorder.state === 'inactive') {
+      resolve(new Blob(chunks, { type: mimeType }))
+    } else {
+      recorder.onstop = () => resolve(new Blob(chunks, { type: mimeType }))
+    }
+  })
 
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
@@ -483,7 +470,7 @@ async function downloadVideo() {
   isRecording.value = false
   recordingProgress.value = 0
 
-  // Restore render loop
+  // Restore the normal rAF render loop
   video.currentTime = 0
   await video.play().catch(() => {})
   startRenderLoop()
