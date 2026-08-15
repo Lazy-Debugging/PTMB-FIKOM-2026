@@ -194,8 +194,13 @@ function renderSingleFrame() {
   }
 }
 
-function drawFrame() {
-  renderSingleFrame()
+let lastFrameTime = 0
+function drawFrame(timestamp) {
+  // Throttle to ~30fps to reduce CPU load on low-end devices
+  if (timestamp - lastFrameTime >= 33) {
+    lastFrameTime = timestamp
+    renderSingleFrame()
+  }
   animFrame = requestAnimationFrame(drawFrame)
 }
 
@@ -296,6 +301,36 @@ function onTouchEnd() {
   touchState.value.isDragging = false
 }
 
+// ===== Reliable download helper =====
+async function triggerDownload(blob, filename) {
+  // Try navigator.share first (most reliable on mobile Chrome)
+  if (navigator.canShare) {
+    try {
+      const file = new File([blob], filename, { type: blob.type })
+      if (navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: 'Twibbon PTMB' })
+        return
+      }
+    } catch (e) {
+      // User cancelled share or share failed — fall through to <a> download
+      if (e.name === 'AbortError') return // user cancelled, that's fine
+      console.warn('Share failed, falling back to download:', e)
+    }
+  }
+
+  // Fallback: <a> download (append to DOM + delayed revoke)
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  a.style.display = 'none'
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  // Delay revoke so Chrome has time to start the download
+  setTimeout(() => URL.revokeObjectURL(url), 10000)
+}
+
 // ===== Download as image =====
 async function downloadImage() {
   if (!canvasRef.value) return
@@ -303,19 +338,17 @@ async function downloadImage() {
 
   await new Promise(r => setTimeout(r, 50)) // wait for frame to render
 
-  canvasRef.value.toBlob((blob) => {
-    if (!blob) return
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `twibbon_ptmb_${Date.now()}.png`
-    a.click()
-    URL.revokeObjectURL(url)
+  canvasRef.value.toBlob(async (blob) => {
+    if (!blob) {
+      downloadingImage.value = false
+      return
+    }
+    await triggerDownload(blob, `twibbon_ptmb_${Date.now()}.png`)
     downloadingImage.value = false
   }, 'image/png')
 }
 
-function downloadRawImage() {
+async function downloadRawImage() {
   try {
     // Convert data URL to Blob for reliable mobile download
     const byteString = atob(props.photoUrl.split(',')[1])
@@ -326,14 +359,7 @@ function downloadRawImage() {
       ia[i] = byteString.charCodeAt(i)
     }
     const blob = new Blob([ab], { type: mimeString })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `mentahan_ptmb_${Date.now()}.png`
-    document.body.appendChild(a)
-    a.click()
-    document.body.removeChild(a)
-    URL.revokeObjectURL(url)
+    await triggerDownload(blob, `mentahan_ptmb_${Date.now()}.png`)
   } catch (e) {
     console.error('Download mentahan gagal:', e)
   }
@@ -465,12 +491,7 @@ async function downloadVideo() {
   // Wait for onstop to fire (guarantees all chunks have been flushed)
   const blob = await recordingDone
 
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `twibbon_ptmb_${Date.now()}.mp4`
-  a.click()
-  URL.revokeObjectURL(url)
+  await triggerDownload(blob, `twibbon_ptmb_${Date.now()}.mp4`)
 
   isRecording.value = false
   recordingProgress.value = 0

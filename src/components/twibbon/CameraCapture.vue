@@ -393,11 +393,12 @@ async function startCamera() {
 
   try {
     // We request maximum resolution, browser will maintain aspect ratio
+    const idealRes = isLowEnd.value ? 1920 : 4096
     const constraints = {
       video: {
         facingMode: facingMode.value,
-        width: { ideal: 4096 },
-        height: { ideal: 4096 }
+        width: { ideal: idealRes },
+        height: { ideal: idealRes }
       },
       audio: false,
     }
@@ -406,7 +407,7 @@ async function startCamera() {
     if (videoRef.value) {
       videoRef.value.srcObject = stream.value
       await videoRef.value.play()
-      if (blurVideoRef.value) {
+      if (blurVideoRef.value && !isLowEnd.value) {
         blurVideoRef.value.srcObject = stream.value
         await blurVideoRef.value.play().catch(e => console.warn('Blur video play failed:', e))
       }
@@ -426,6 +427,8 @@ watch(facingMode, () => {
   startCamera()
 })
 
+const isLowEnd = ref(false)
+
 // Responsive output dimensions
 const isLandscape = ref(window.innerWidth > window.innerHeight)
 
@@ -434,6 +437,10 @@ function updateOrientation() {
 }
 
 onMounted(() => {
+  // Detect low-end devices (<= 4GB RAM or <= 4 cores)
+  isLowEnd.value = (navigator.deviceMemory && navigator.deviceMemory <= 4) 
+    || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4)
+
   window.addEventListener('resize', updateOrientation)
   startCamera()
 })
@@ -605,6 +612,7 @@ function onFileSelected(event) {
       >
         <!-- Blurred Background Video (fills black bars) -->
         <video
+          v-if="!isLowEnd"
           v-show="!galleryMode"
           ref="blurVideoRef"
           playsinline
