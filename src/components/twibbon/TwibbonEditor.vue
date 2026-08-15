@@ -412,7 +412,6 @@ async function downloadVideo() {
     videoBitsPerSecond: 8000000,
   })
 
-  const chunks = []
   recorder.ondataavailable = (e) => {
     if (e.data.size > 0) chunks.push(e.data)
   }
