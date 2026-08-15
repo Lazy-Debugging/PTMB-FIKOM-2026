@@ -129,7 +129,7 @@ function applyChromaKey(ctx, width, height) {
 
 let lastRenderedTime = -1
 
-function drawFrame() {
+function renderSingleFrame() {
   if (!canvasRef.value || !videoRef.value || !photoImg) return
 
   const canvas = canvasRef.value
@@ -192,7 +192,10 @@ function drawFrame() {
       ctx.drawImage(video, (SIZE - dw) / 2, (SIZE - dh) / 2, dw, dh)
     }
   }
+}
 
+function drawFrame() {
+  renderSingleFrame()
   animFrame = requestAnimationFrame(drawFrame)
 }
 
@@ -345,14 +348,16 @@ async function downloadVideo() {
   const canvas = canvasRef.value
   const video = videoRef.value
 
-  // Reset video to beginning
-  video.currentTime = 0
-  await video.play()
+  // Wait for 100ms before doing anything heavy to let UI update
+  await new Promise(r => setTimeout(r, 100))
 
-  const canvasStream = canvas.captureStream(30) // 30fps
-  const tracks = [...canvasStream.getVideoTracks()]
+  // Pause the regular render loop so we can manually control the video time
+  stopRenderLoop()
+  video.pause()
+  video.currentTime = 0
   
   // Try to get audio from the video element and merge it
+  const tracks = []
   try {
     let audioTrack = null
     
@@ -388,6 +393,18 @@ async function downloadVideo() {
     }
   }
 
+  // Setup capture stream - 0 means we control when frames are captured
+  const canvasStream = canvas.captureStream(0) 
+  if (canvasStream.getVideoTracks().length > 0) {
+    tracks.unshift(canvasStream.getVideoTracks()[0])
+  } else {
+    // Fallback if captureStream(0) fails
+    const fallbackStream = canvas.captureStream(30)
+    if (fallbackStream.getVideoTracks().length > 0) {
+      tracks.unshift(fallbackStream.getVideoTracks()[0])
+    }
+  }
+
   const combinedStream = new MediaStream(tracks)
 
   const recorder = new MediaRecorder(combinedStream, {
@@ -395,41 +412,82 @@ async function downloadVideo() {
     videoBitsPerSecond: 8000000,
   })
 
+  const chunks = []
   recorder.ondataavailable = (e) => {
     if (e.data.size > 0) chunks.push(e.data)
   }
 
-  recorder.onstop = () => {
-    const blob = new Blob(chunks, { type: mimeType })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    const ext = 'mp4' // Force mp4 extension as requested
-    a.download = `twibbon_ptmb_${Date.now()}.${ext}`
-    a.click()
-    URL.revokeObjectURL(url)
-    isRecording.value = false
-    recordingProgress.value = 0
-  }
+  const exportPromise = new Promise(resolve => {
+    recorder.onstop = () => {
+      resolve(new Blob(chunks, { type: mimeType }))
+    }
+  })
 
   recorder.start()
 
-  // Record for the duration of the video (or max 30s)
-  const duration = video.duration || 10
+  // Video duration fallback to 20s if metadata is missing/Infinity
+  let duration = video.duration
+  if (!duration || duration === Infinity || isNaN(duration)) {
+    duration = 20
+  }
   const recordDuration = Math.min(duration, 30) * 1000
 
-  // Progress tracking
-  const startTime = Date.now()
-  const progressInterval = setInterval(() => {
-    const elapsed = Date.now() - startTime
-    recordingProgress.value = Math.min(100, Math.round((elapsed / recordDuration) * 100))
-  }, 100)
+  const TARGET_FPS = 30
+  const TOTAL_FRAMES = Math.floor((recordDuration / 1000) * TARGET_FPS)
+  let currentFrame = 0
 
-  setTimeout(() => {
-    clearInterval(progressInterval)
-    recorder.stop()
-    video.currentTime = 0
-  }, recordDuration)
+  // Manual frame-stepping loop
+  while (currentFrame < TOTAL_FRAMES && isRecording.value) {
+    const targetTime = currentFrame / TARGET_FPS
+    video.currentTime = targetTime
+    
+    // Wait for video to seek
+    await new Promise(r => {
+      const onSeeked = () => {
+        video.removeEventListener('seeked', onSeeked)
+        r()
+      }
+      if (video.readyState >= 2 && Math.abs(video.currentTime - targetTime) < 0.1) {
+         r()
+      } else {
+         video.addEventListener('seeked', onSeeked)
+         setTimeout(() => { video.removeEventListener('seeked', onSeeked); r(); }, 500)
+      }
+    })
+
+    // Force draw frame
+    renderSingleFrame()
+
+    // Request frame for capture stream
+    const videoTrack = canvasStream.getVideoTracks()[0]
+    if (videoTrack && videoTrack.requestFrame) {
+      videoTrack.requestFrame()
+    }
+
+    recordingProgress.value = Math.min(100, Math.round((currentFrame / TOTAL_FRAMES) * 100))
+    currentFrame++
+    
+    // Allow UI to update
+    await new Promise(r => setTimeout(r, 0))
+  }
+
+  recorder.stop()
+  const blob = await exportPromise
+
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `twibbon_ptmb_${Date.now()}.mp4`
+  a.click()
+  URL.revokeObjectURL(url)
+
+  isRecording.value = false
+  recordingProgress.value = 0
+
+  // Restore render loop
+  video.currentTime = 0
+  await video.play().catch(() => {})
+  startRenderLoop()
 }
 
 // ===== Copy Caption =====
